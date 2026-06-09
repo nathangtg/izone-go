@@ -5,6 +5,7 @@ from scraper.httpc.client import build_client, extract_cookies
 from scraper.auth.session import is_valid
 from scraper.endpoints.dashboard import ProfileEndpoint
 from scraper.endpoints.timetable import TimetableEndpoint
+from scraper.endpoints.checkin import CheckinEndpoint
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
 
@@ -56,6 +57,13 @@ async def scrape_timetable(username: str, password: str) -> TimetableResponse:
         await _authenticate(client, username, password)
         return await TimetableEndpoint(client).fetch()
 
+async def scrape_checkin(username: str, password: str) -> ProfileResponse:
+    """Login, perform a check-in, and return the updated profile."""
+    client = build_client()
+    async with client:
+        await _authenticate(client, username, password)
+        return await CheckinEndpoint(client).fetch()
+
 
 async def scrape_all(username: str, password: str) -> tuple[ProfileResponse, TimetableResponse]:
     """Login once and fetch both profile and timetable."""
@@ -64,4 +72,5 @@ async def scrape_all(username: str, password: str) -> tuple[ProfileResponse, Tim
         await _authenticate(client, username, password)
         profile = await ProfileEndpoint(client).fetch()
         timetable = await TimetableEndpoint(client).fetch()
+        checkin = await CheckinEndpoint(client).fetch()
         return profile, timetable
