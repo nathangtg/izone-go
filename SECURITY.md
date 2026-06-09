@@ -2,13 +2,13 @@
 
 ## Current Deployment Model
 
-> **Note**: iZone currently runs **entirely locally** — both the backend API and Redis cache operate on the developer's/user's own machine. There is no cloud-hosted endpoint at this time. As a result, the attack surface is minimal and limited to local access.
+> **Note**: iZone-Go and its endpoints currently runs **entirely locally**. both the backend API and Redis cache operate on the developer's/user's own machine. There is no cloud-hosted endpoint at this time. As a result, the attack surface is minimal and limited to local access.
 >
 > This policy will be updated when cloud hosting is introduced.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability — even in a locally-run project — please report it responsibly
+If you discover a security vulnerability, even in a locally-run project please report it responsibly
 
 ### Scope
 
