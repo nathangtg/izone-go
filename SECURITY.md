@@ -6,35 +6,9 @@
 >
 > This policy will be updated when cloud hosting is introduced.
 
-## Supported Versions
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.x.x   | ✅ Supported       |
-| < 1.0   | ❌ Not supported   |
-
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability — even in a locally-run project — please report it responsibly.
-
-### How to Report
-
-**⚠️ Please do NOT open a public GitHub issue for security vulnerabilities.**
-
-Instead, please send an email to **nathanginting2007@gmail.com** with:
-
-1. **Subject**: `[SECURITY] Brief description of the vulnerability`
-2. **Description**: A detailed description of the vulnerability
-3. **Steps to reproduce**: Step-by-step instructions to reproduce the issue
-4. **Impact assessment**: Your assessment of the potential impact
-5. **Suggested fix**: If you have a suggested fix, please include it
-
-### What to Expect
-
-- **Acknowledgment**: We will acknowledge your report within **48 hours**
-- **Assessment**: We will assess and respond within **5 business days**
-- **Resolution**: Critical vulnerabilities will be addressed within **30 days**
-- **Credit**: You will be credited in the fix announcement (unless you prefer anonymity)
+If you discover a security vulnerability — even in a locally-run project — please report it responsibly
 
 ### Scope
 
