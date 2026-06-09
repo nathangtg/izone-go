@@ -8,6 +8,8 @@ from scraper.endpoints.timetable import TimetableEndpoint
 from scraper.endpoints.checkin import CheckinEndpoint
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
+from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
+from app.core.security import generate_token, store_session
 
 
 async def _authenticate(client: httpx.AsyncClient, username: str, password: str) -> None:
@@ -40,6 +42,50 @@ async def verify_login(username: str, password: str) -> bool:
             return True
         except (PermissionError, httpx.HTTPStatusError):
             return False
+
+
+async def create_session(username: str, password: str) -> str:
+    """
+    Login, persist cookies in Redis, and return a Bearer token.
+    The token can be used to authenticate all subsequent requests.
+    """
+    client = build_client()
+    async with client:
+        await _authenticate(client, username, password)
+        cookies = extract_cookies(client)
+
+    token = generate_token()
+    await store_session(token, cookies)
+    return token
+
+
+# ── Authenticated-client variants (used by token-secured routes) ──────────────
+
+async def fetch_profile(client: httpx.AsyncClient) -> ProfileResponse:
+    return await ProfileEndpoint(client).fetch()
+
+
+async def fetch_timetable(client: httpx.AsyncClient) -> TimetableResponse:
+    return await TimetableEndpoint(client).fetch()
+
+
+async def fetch_checkin_history(client: httpx.AsyncClient) -> list[CheckinHistoryItem]:
+    return await CheckinEndpoint(client).fetch_history()
+
+
+async def fetch_checkin_now(
+    client: httpx.AsyncClient, checkin_code: str
+) -> CheckinResponse:
+    return await CheckinEndpoint(client).checkin_now(checkin_code)
+
+
+async def fetch_all(
+    client: httpx.AsyncClient,
+) -> tuple[ProfileResponse, TimetableResponse, list[CheckinHistoryItem]]:
+    profile  = await ProfileEndpoint(client).fetch()
+    timetable = await TimetableEndpoint(client).fetch()
+    history  = await CheckinEndpoint(client).fetch_history()
+    return profile, timetable, history
 
 
 async def scrape_profile(username: str, password: str) -> ProfileResponse:
