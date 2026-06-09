@@ -1,6 +1,10 @@
 """
-Integration test: Login → Profile → Timetable → Checkin
-Run with: uv run pytest test/test_scraper_flow.py -v -s
+Scraper integration tests: authenticated client hitting the real iZone portal.
+
+Run with: uv run pytest test/test_scraper_flow.py -v
+
+Requires IZONE_USERNAME and IZONE_PASSWORD set in .env or environment.
+The `auth_client` fixture is provided by conftest.py.
 """
 
 import pytest
@@ -9,49 +13,28 @@ from scraper.httpc.client import extract_cookies, is_session_alive
 from scraper.endpoints.dashboard import ProfileEndpoint
 from scraper.endpoints.timetable import TimetableEndpoint
 from scraper.endpoints.checkin import CheckinEndpoint
-from scraper.parser.profile import parse_profile, ProfileResponse
-from scraper.parser.timetable import parse_timetable, TimetableResponse
-from scraper.parser.icheckin import (
-    parse_checkin_history,
-    parse_checkin_response,
-    CheckinHistoryItem,
-    CheckinResponse,
-)
+from scraper.parser.profile import ProfileResponse
+from scraper.parser.timetable import TimetableResponse
+from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
 
 
-# Tests
+# Auth
 
-@pytest.mark.asyncio
-async def test_login(auth_client):
-    """Verify login produced valid session cookies."""
+async def test_login_sets_session_cookies(auth_client):
+    """Login must produce both BNES session cookies."""
     cookies = extract_cookies(auth_client)
 
-    print(f"\n{'='*60}")
-    print(f" LOGIN")
-    print(f"{'='*60}")
-    print(f"  BNES_ci_session: {cookies['BNES_ci_session'][:30]}...")
-    print(f"  BNES_PHPSESSID:  {cookies['BNES_PHPSESSID'][:30]}...")
-
-    assert cookies.get("BNES_ci_session"), "Missing BNES_ci_session"
-    assert cookies.get("BNES_PHPSESSID"),  "Missing BNES_PHPSESSID"
+    assert cookies.get("BNES_ci_session"), "BNES_ci_session cookie missing"
+    assert cookies.get("BNES_PHPSESSID"),  "BNES_PHPSESSID cookie missing"
 
 
-@pytest.mark.asyncio
+# Profile
+
 async def test_profile_endpoint(auth_client):
-    """Fetch and parse profile via ProfileEndpoint."""
+    """ProfileEndpoint must return a fully-populated ProfileResponse."""
     profile = await ProfileEndpoint(auth_client).fetch()
 
-    print(f"\n{'='*60}")
-    print(f" PROFILE ENDPOINT")
-    print(f"{'='*60}")
-    print(f"  Name:            {profile.name}")
-    print(f"  Student ID:      {profile.student_id}")
-    print(f"  Programme:       {profile.programme} ({profile.programme_code})")
-    print(f"  Intake:          {profile.intake}")
-    print(f"  Study Mode:      {profile.study_mode}")
-    print(f"  Semester:        {profile.semester}")
-    print(f"  Semester Period: {profile.semester_period}")
-
+    assert isinstance(profile, ProfileResponse)
     assert profile.name,           "name is empty"
     assert profile.student_id,     "student_id is empty"
     assert profile.programme,      "programme is empty"
@@ -59,192 +42,120 @@ async def test_profile_endpoint(auth_client):
     assert profile.semester,       "semester is empty"
 
 
-@pytest.mark.asyncio
-async def test_timetable_endpoint(auth_client):
-    """Fetch and parse timetable via TimetableEndpoint."""
-    timetable = await TimetableEndpoint(auth_client).fetch()
-
-    print(f"\n{'='*60}")
-    print(f" TIMETABLE ENDPOINT")
-    print(f"{'='*60}")
-    print(f"  Total classes: {len(timetable.classes)}")
-    for entry in timetable.classes:
-        print(f"  {entry.day} {entry.date} | {entry.time}")
-        print(f"    {entry.code} - {entry.subject}")
-        print(f"    Venue: {entry.venue} | Lecturer: {entry.lecturer}")
-
-    assert isinstance(timetable.classes, list)
-
-
-@pytest.mark.asyncio
-async def test_profile_parser_raw(auth_client):
-    """Hit /dashboard directly and run parse_profile() on raw HTML."""
+async def test_profile_parser_on_raw_html(auth_client):
+    """GET /dashboard raw HTML must parse into a valid ProfileResponse."""
     response = await auth_client.get("/dashboard", headers={
         "Referer": "https://izone.sunway.edu.my/"
     })
-
-    print(f"\n{'='*60}")
-    print(f" PROFILE PARSER (RAW)")
-    print(f"{'='*60}")
-    print(f"  Final URL:         {response.url}")
-    print(f"  Status:            {response.status_code}")
-    print(f"  Session alive:     {is_session_alive(response)}")
-    print(f"  Has panel:         {'panel-dashboard-profile' in response.text}")
+    response.raise_for_status()
 
     if not is_session_alive(response):
-        pytest.fail(f"Redirected to login — url: {response.url}")
+        pytest.fail(f"Session expired — redirected to {response.url}")
 
+    from scraper.parser.profile import parse_profile
     profile = parse_profile(response.text)
-
-    print(f"  name:            '{profile.name}'")
-    print(f"  student_id:      '{profile.student_id}'")
-    print(f"  programme:       '{profile.programme}'")
-    print(f"  programme_code:  '{profile.programme_code}'")
-    print(f"  semester:        '{profile.semester}'")
-    print(f"  semester_period: '{profile.semester_period}'")
 
     assert isinstance(profile, ProfileResponse)
     assert profile.name,       "Parser returned empty name"
     assert profile.student_id, "Parser returned empty student_id"
 
 
-@pytest.mark.asyncio
-async def test_timetable_parser_raw(auth_client):
-    """Hit /timetable directly and run parse_timetable() on raw HTML."""
-    response = await auth_client.get("/timetable", headers={
-        "Referer": "https://izone.sunway.edu.my/"
-    })
+# Timetable
 
-    print(f"\n{'='*60}")
-    print(f" TIMETABLE PARSER (RAW)")
-    print(f"{'='*60}")
-    print(f"  Final URL:     {response.url}")
-    print(f"  Session alive: {is_session_alive(response)}")
-    print(f"  HTML length:   {len(response.text)} chars")
-
-    if not is_session_alive(response):
-        pytest.fail(f"Redirected to login — url: {response.url}")
-
-    timetable = parse_timetable(response.text)
-
-    print(f"  Total classes: {len(timetable.classes)}")
-    for i, entry in enumerate(timetable.classes):
-        print(f"\n  Class {i + 1}:")
-        print(f"    day:      '{entry.day}'")
-        print(f"    date:     '{entry.date}'")
-        print(f"    time:     '{entry.time}'")
-        print(f"    code:     '{entry.code}'")
-        print(f"    subject:  '{entry.subject}'")
-        print(f"    venue:    '{entry.venue}'")
-        print(f"    lecturer: '{entry.lecturer}'")
+async def test_timetable_endpoint(auth_client):
+    """TimetableEndpoint must return a TimetableResponse with a list of classes."""
+    timetable = await TimetableEndpoint(auth_client).fetch()
 
     assert isinstance(timetable, TimetableResponse)
     assert isinstance(timetable.classes, list)
 
 
-@pytest.mark.asyncio
-async def test_full_flow(auth_client):
-    """End-to-end: profile + timetable from the same authenticated session."""
-    profile   = await ProfileEndpoint(auth_client).fetch()
-    timetable = await TimetableEndpoint(auth_client).fetch()
+async def test_timetable_parser_on_raw_html(auth_client):
+    """GET /timetable raw HTML must parse into a valid TimetableResponse."""
+    response = await auth_client.get("/timetable", headers={
+        "Referer": "https://izone.sunway.edu.my/"
+    })
+    response.raise_for_status()
 
-    print(f"\n{'='*60}")
-    print(f" FULL FLOW SUMMARY")
-    print(f"{'='*60}")
-    print(f"  Student:           {profile.name} ({profile.student_id})")
-    print(f"  Programme:         {profile.programme} ({profile.programme_code})")
-    print(f"  Semester:          {profile.semester} | {profile.semester_period}")
-    print(f"  Classes this week: {len(timetable.classes)}")
+    if not is_session_alive(response):
+        pytest.fail(f"Session expired — redirected to {response.url}")
 
-    if timetable.classes:
-        c = timetable.classes[0]
-        print(f"  Next class:        {c.code} - {c.subject}")
-        print(f"                     {c.day} {c.date} @ {c.time}")
-        print(f"                     {c.venue} | {c.lecturer}")
+    from scraper.parser.timetable import parse_timetable
+    timetable = parse_timetable(response.text)
 
-    assert profile.name,       "profile name empty"
-    assert profile.student_id, "student_id empty"
+    assert isinstance(timetable, TimetableResponse)
     assert isinstance(timetable.classes, list)
 
 
-# ── Check-in tests ────────────────────────────────────────────────────────────
+# ── Check-in history ──────────────────────────────────────────────────────────
 
-@pytest.mark.asyncio
 async def test_checkin_history_endpoint(auth_client):
-    """Fetch and parse check-in history via CheckinEndpoint."""
+    """CheckinEndpoint.fetch_history must return a list of CheckinHistoryItems."""
     history = await CheckinEndpoint(auth_client).fetch_history()
-
-    print(f"\n{'='*60}")
-    print(f" CHECKIN HISTORY ENDPOINT")
-    print(f"{'='*60}")
-    print(f"  Total records: {len(history)}")
-    for item in history:
-        print(f"  {item.subject_code} | {item.class_type} | Group {item.group}")
-        print(f"    Session: {item.session_time}  Checked in: {item.checkin_time}")
 
     assert isinstance(history, list)
     for item in history:
         assert isinstance(item, CheckinHistoryItem)
-        assert item.subject_code, "subject_code is empty"
+        assert item.subject_code,                                       "subject_code is empty"
         assert item.class_type in {"LECTURE", "PRACTICAL", "TUTORIAL", "LAB"}
-        assert item.group,        "group is empty"
-        assert item.session_time, "session_time is empty"
-        assert item.checkin_time, "checkin_time is empty"
+        assert item.group,                                              "group is empty"
+        assert item.session_time,                                       "session_time is empty"
+        assert item.checkin_time,                                       "checkin_time is empty"
 
 
-@pytest.mark.asyncio
-async def test_checkin_history_parser_raw(auth_client):
-    """Hit /icheckin directly and run parse_checkin_history() on raw HTML."""
+async def test_checkin_history_parser_on_raw_html(auth_client):
+    """GET /icheckin raw HTML must parse into a list of CheckinHistoryItems."""
     response = await auth_client.get("/icheckin", headers={
-        "Referer": "https://izone.sunway.edu.my"
+        "Referer": "https://izone.sunway.edu.my/icheckin"
     })
-
-    print(f"\n{'='*60}")
-    print(f" CHECKIN HISTORY PARSER (RAW)")
-    print(f"{'='*60}")
-    print(f"  Final URL:     {response.url}")
-    print(f"  Status:        {response.status_code}")
-    print(f"  Session alive: {is_session_alive(response)}")
+    response.raise_for_status()
 
     if not is_session_alive(response):
-        pytest.fail(f"Redirected to login — url: {response.url}")
+        pytest.fail(f"Session expired — redirected to {response.url}")
 
+    from scraper.parser.icheckin import parse_checkin_history
     history = parse_checkin_history(response.text)
-
-    print(f"  Total records: {len(history)}")
-    for i, item in enumerate(history):
-        print(f"\n  Record {i + 1}:")
-        print(f"    subject_code: '{item.subject_code}'")
-        print(f"    class_type:   '{item.class_type}'")
-        print(f"    group:        '{item.group}'")
-        print(f"    session_time: '{item.session_time}'")
-        print(f"    checkin_time: '{item.checkin_time}'")
 
     assert isinstance(history, list)
 
 
-@pytest.mark.asyncio
-async def test_full_flow_with_checkin(auth_client):
-    """End-to-end: profile + timetable + check-in history from the same session."""
+# Check-in submit
+
+async def test_checkin_now(auth_client):
+    """
+    CheckinEndpoint.checkin must POST to /icheckin/iCheckinNowWithCode and
+    return a CheckinResponse. Skipped when IZONE_CHECKIN_CODE is not set.
+    """
+    import os
+    code = os.getenv("IZONE_CHECKIN_CODE")
+    if not code:
+        pytest.skip("IZONE_CHECKIN_CODE env var required")
+
+    result = await CheckinEndpoint(auth_client).checkin(code)
+
+    assert isinstance(result, CheckinResponse)
+    assert result.message, "checkin response message is empty"
+
+
+# Full-flow smoke tests
+
+async def test_full_flow(auth_client):
+    """Single session must successfully fetch profile and timetable."""
+    profile   = await ProfileEndpoint(auth_client).fetch()
+    timetable = await TimetableEndpoint(auth_client).fetch()
+
+    assert profile.name,       "profile.name is empty"
+    assert profile.student_id, "profile.student_id is empty"
+    assert isinstance(timetable.classes, list)
+
+
+async def test_full_flow_with_checkin_history(auth_client):
+    """Single session must successfully fetch profile, timetable, and check-in history."""
     profile   = await ProfileEndpoint(auth_client).fetch()
     timetable = await TimetableEndpoint(auth_client).fetch()
     history   = await CheckinEndpoint(auth_client).fetch_history()
 
-    print(f"\n{'='*60}")
-    print(f" FULL FLOW SUMMARY (WITH CHECKIN)")
-    print(f"{'='*60}")
-    print(f"  Student:            {profile.name} ({profile.student_id})")
-    print(f"  Programme:          {profile.programme} ({profile.programme_code})")
-    print(f"  Semester:           {profile.semester} | {profile.semester_period}")
-    print(f"  Classes this week:  {len(timetable.classes)}")
-    print(f"  Check-in records:   {len(history)}")
-
-    if history:
-        h = history[0]
-        print(f"  Last check-in:      {h.subject_code} {h.class_type} Group {h.group}")
-        print(f"                      Session {h.session_time} → in at {h.checkin_time}")
-
-    assert profile.name,       "profile name empty"
-    assert profile.student_id, "student_id empty"
+    assert profile.name,       "profile.name is empty"
+    assert profile.student_id, "profile.student_id is empty"
     assert isinstance(timetable.classes, list)
     assert isinstance(history, list)
