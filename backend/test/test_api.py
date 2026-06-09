@@ -151,7 +151,9 @@ async def test_post_checkin_now(api_client, token):
     )
 
     assert response.status_code == 200
-    assert response.json().get("message"), "response message is empty"
+    data = response.json()
+    assert data.get("message"), "response message is empty"
+    assert data.get("status") in {"success", "error", "warning", "info"}
 
 
 async def test_get_all(api_client, token):

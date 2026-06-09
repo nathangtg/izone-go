@@ -134,7 +134,8 @@ async def test_checkin_now(auth_client):
     result = await CheckinEndpoint(auth_client).checkin(code)
 
     assert isinstance(result, CheckinResponse)
-    assert result.message, "checkin response message is empty"
+    assert result.message,                                    "checkin response message is empty"
+    assert result.status in {"success", "error", "warning", "info"}
 
 
 # Full-flow smoke tests
