@@ -2,7 +2,7 @@
 
 # iZone-Go
 
-**A streamlined mobile experience for Sunway University students**
+**Sunway Students know iZone website sucks so we made a better one (kinda)**
 
 [![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12+-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
@@ -18,9 +18,9 @@
 
 ---
 
-## 🚀 What is iZone?
+## What is iZone-Go?
 
-**iZone** is a mobile-first platform built for **Sunway University** students who are tired of the cluttered and slow Sunway iZone web portal. We've rebuilt the most essential campus features into a clean, fast, and secure mobile app — so you can get what you need in seconds, not minutes.
+**iZone-Go** is a mobile-first platform built for **Sunway University** students who are tired of the cluttered and slow Sunway iZone web portal. We've rebuilt the most essential campus features into a clean, fast, and secure mobile app — so you can get what you need in seconds, not minutes.
 
 Whether you're rushing to check your next class, syncing your timetable to your calendar, or keeping track of assignments, iZone has you covered.
 
@@ -43,7 +43,7 @@ iZone delivers:
 
 ---
 
-## ✨ Features
+## Features
 
 | Feature | Status | Description |
 |---------|--------|-------------|
@@ -60,7 +60,7 @@ iZone delivers:
 
 ---
 
-## 🏗 Architecture
+## Architecture (So far)
 
 ```
 izone-go/
@@ -102,7 +102,7 @@ graph LR
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -188,11 +188,11 @@ Once the backend is running, interactive API docs are available at:
 | `GET` | `/api/timetable` | Fetch class timetable |
 | `GET` | `/api/profile` | Fetch student profile |
 
-> 📄 A complete OpenAPI specification is available in [`MSIA_OpenAPI_Spec.json`](MSIA_OpenAPI_Spec.json)
+> A complete OpenAPI specification is available in [`MSIA_OpenAPI_Spec.json`](MSIA_OpenAPI_Spec.json)
 
 ---
 
-## 🧪 Testing
+## Testing
 
 ### Backend Tests
 
@@ -226,7 +226,7 @@ flutter analyze
 
 ---
 
-## 🛡️ Security
+## Security
 
 - **Credentials are never stored in the repository** — use `.env` files (gitignored)
 - **Session-based auth** — secure session management with Sunway iZone
@@ -236,20 +236,7 @@ Found a security vulnerability? Please read our [Security Policy](SECURITY.md) f
 
 ---
 
-## 🤝 Contributing
-
-We welcome contributions from the Sunway community and beyond! Whether it's a bug fix, new feature, or documentation improvement — every contribution counts.
-
-1. Read the [Contributing Guide](CONTRIBUTING.md)
-2. Check the [Code of Conduct](CODE_OF_CONDUCT.md)
-3. Browse [open issues](https://github.com/nathangtg/izone-go/issues) or create a new one
-4. Submit a pull request
-
-> See [AUTHORS.md](AUTHORS.md) for the list of contributors.
-
----
-
-## 📋 Environment Variables
+## Environment Variables
 
 | Variable | Description | Required | Default |
 |----------|-------------|----------|---------|
@@ -267,7 +254,7 @@ We welcome contributions from the Sunway community and beyond! Whether it's a bu
 
 ---
 
-## 🗺️ Roadmap
+## Roadmap
 
 - [x] Core scraper with authentication
 - [x] Dashboard, timetable, and profile endpoints
@@ -283,13 +270,13 @@ We welcome contributions from the Sunway community and beyond! Whether it's a bu
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
 ---
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - **Sunway University** — for the campus ecosystem that inspired this project
 - **FastAPI** — for the blazing-fast Python web framework
