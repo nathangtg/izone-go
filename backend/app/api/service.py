@@ -76,7 +76,7 @@ async def fetch_checkin_history(client: httpx.AsyncClient) -> list[CheckinHistor
 async def fetch_checkin_now(
     client: httpx.AsyncClient, checkin_code: str
 ) -> CheckinResponse:
-    return await CheckinEndpoint(client).checkin_now(checkin_code)
+    return await CheckinEndpoint(client).checkin(checkin_code)
 
 
 async def fetch_all(
@@ -103,20 +103,12 @@ async def scrape_timetable(username: str, password: str) -> TimetableResponse:
         await _authenticate(client, username, password)
         return await TimetableEndpoint(client).fetch()
 
-async def scrape_checkin(username: str, password: str) -> ProfileResponse:
-    """Login, perform a check-in, and return the updated profile."""
+async def scrape_all(username: str, password: str) -> tuple[ProfileResponse, TimetableResponse, list[CheckinHistoryItem]]:
+    """Login once and fetch profile, timetable, and check-in history."""
     client = build_client()
     async with client:
         await _authenticate(client, username, password)
-        return await CheckinEndpoint(client).fetch()
-
-
-async def scrape_all(username: str, password: str) -> tuple[ProfileResponse, TimetableResponse]:
-    """Login once and fetch both profile and timetable."""
-    client = build_client()
-    async with client:
-        await _authenticate(client, username, password)
-        profile = await ProfileEndpoint(client).fetch()
+        profile   = await ProfileEndpoint(client).fetch()
         timetable = await TimetableEndpoint(client).fetch()
-        checkin = await CheckinEndpoint(client).fetch()
-        return profile, timetable
+        history   = await CheckinEndpoint(client).fetch_history()
+        return profile, timetable, history

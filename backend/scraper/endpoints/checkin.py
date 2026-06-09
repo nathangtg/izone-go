@@ -9,27 +9,34 @@ from scraper.parser.icheckin import (
 
 class CheckinEndpoint(BaseEndpoint):
 
-    PATH    = "/icheckin"
-    REFERER = "https://izone.sunway.edu.my"
+    PATH         = "/icheckin"
+    CHECKIN_PATH = "/icheckin/iCheckinNowWithCode"
+    REFERER      = "https://izone.sunway.edu.my/icheckin"
 
     async def fetch_history(self) -> list[CheckinHistoryItem]:
         """
         Fetches and parses the izone check-in history table.
 
         GET /icheckin
-        Referer: https://izone.sunway.edu.my
+        Referer: https://izone.sunway.edu.my/icheckin
         Selector: #tab-icheckin .checkinbutton table
         """
         html = await self._get(self.PATH, referer=self.REFERER)
         return parse_checkin_history(html)
 
-    async def checkin(self, client_post) -> CheckinResponse:
+    async def checkin(self, checkin_code: str) -> CheckinResponse:
         """
-        Submits a check-in POST and parses the modal response.
+        Submits a check-in code and parses the modal response.
 
-        POST /icheckin
-        Referer: https://izone.sunway.edu.my
+        POST /icheckin/iCheckinNowWithCode
+        Content-Type: application/x-www-form-urlencoded
+        Body: checkin_code=<value>
+        Referer: https://izone.sunway.edu.my/icheckin
         Selector: #modal-icheckin .modal-body
         """
-        html = await client_post
+        html = await self._post(
+            self.CHECKIN_PATH,
+            data={"checkin_code": checkin_code},
+            referer=self.REFERER,
+        )
         return parse_checkin_response(html)

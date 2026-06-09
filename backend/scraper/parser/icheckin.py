@@ -4,6 +4,7 @@ from pydantic import BaseModel, model_validator
 
 
 class CheckinResponse(BaseModel):
+    status:  str   # "success" | "error" | "warning" | "info"
     message: str
 
 
@@ -67,18 +68,34 @@ def parse_checkin_history(html: str) -> list[CheckinHistoryItem]:
 
     return items
 
+_ALERT_CLASS_MAP = {
+    "alert-success": "success",
+    "alert-danger":  "error",
+    "alert-warning": "warning",
+    "alert-info":    "info",
+}
+
 def parse_checkin_response(html: str) -> CheckinResponse:
     """
-    Parses izone check-in response message.
+    Parses the izone check-in POST response.
 
-    Selector: #modal-icheckin .modal-body
-    XPath:    /html/body/div/div[8]/div[2]/div[2]/div[1]/div
+    iZone renders the result in #notification with an alert-* class
+    indicating success/error and the message as inner text.
     """
     soup = BeautifulSoup(html, "lxml")
 
-    container = soup.select_one("#modal-icheckin .modal-body")
-    if not container:
-        raise ValueError("Check-in response container not found — selector may have changed")
+    el = soup.select_one("#notification")
+    if not el:
+        raise ValueError("Check-in notification element not found — selector may have changed")
 
-    message = container.get_text(strip=True)
-    return CheckinResponse(message=message)
+    message = el.get_text(strip=True)
+    if not message:
+        raise ValueError("Check-in notification element is empty")
+
+    classes = el.get("class", [])
+    status = next(
+        (_ALERT_CLASS_MAP[c] for c in classes if c in _ALERT_CLASS_MAP),
+        "info",
+    )
+
+    return CheckinResponse(status=status, message=message)

@@ -15,7 +15,7 @@ from app.api.service import (
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
 from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
-from pydantic import BaseModel
+from scraper.endpoints.base import SessionExpiredException
 
 router = APIRouter()
 
@@ -53,13 +53,21 @@ async def login(req: LoginRequest):
 
 # ── Scraped data (all require Bearer token) ───────────────────────────────────
 
+def _scraper_error(e: Exception) -> HTTPException:
+    if isinstance(e, SessionExpiredException):
+        return HTTPException(status_code=401, detail="Session expired — please log in again")
+    if isinstance(e, httpx.HTTPStatusError):
+        return HTTPException(status_code=502, detail=f"Upstream error: {e.response.status_code}")
+    return HTTPException(status_code=502, detail=str(e))
+
+
 @router.get("/profile", response_model=ProfileResponse, tags=["scraper"])
 async def get_profile(client: httpx.AsyncClient = Depends(get_session)):
     """Return the authenticated student's profile."""
     try:
         return await fetch_profile(client)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
 
 
 @router.get("/timetable", response_model=TimetableResponse, tags=["scraper"])
@@ -67,8 +75,8 @@ async def get_timetable(client: httpx.AsyncClient = Depends(get_session)):
     """Return the authenticated student's timetable."""
     try:
         return await fetch_timetable(client)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
 
 
 @router.get("/checkin", response_model=list[CheckinHistoryItem], tags=["scraper"])
@@ -76,8 +84,8 @@ async def get_checkin_history(client: httpx.AsyncClient = Depends(get_session)):
     """Return the authenticated student's check-in history."""
     try:
         return await fetch_checkin_history(client)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
 
 
 @router.post("/checkin/now", response_model=CheckinResponse, tags=["scraper"])
@@ -88,8 +96,8 @@ async def checkin_now(
     """Submit a check-in code."""
     try:
         return await fetch_checkin_now(client, req.checkin_code)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
 
 
 @router.get("/all", response_model=FullResponse, tags=["scraper"])
@@ -98,5 +106,5 @@ async def get_all(client: httpx.AsyncClient = Depends(get_session)):
     try:
         profile, timetable, checkin = await fetch_all(client)
         return FullResponse(profile=profile, timetable=timetable, checkin=checkin)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
