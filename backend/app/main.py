@@ -31,15 +31,17 @@ def _custom_openapi():
         routes=app.routes,
     )
 
+    # FastAPI's HTTPBearer dependency auto-names the security requirement
+    # as "HTTPBearer" on each operation. the scheme declaration must use the
+    # same key so Swagger UI links them and injects the token automatically
     schema.setdefault("components", {})
     schema["components"]["securitySchemes"] = {
-        "BearerAuth": {
+        "HTTPBearer": {
             "type": "http",
             "scheme": "bearer",
             "bearerFormat": "iZone session token",
         }
     }
-    schema["security"] = [{"BearerAuth": []}]
 
     app.openapi_schema = schema
     return schema
