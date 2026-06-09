@@ -1,4 +1,4 @@
-<![CDATA[<div align="center">
+<div align="center">
 
 # 🎓 iZone
 
@@ -300,9 +300,8 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 
 <div align="center">
 
-**Built with ❤️ by Sunway students, for Sunway students**
+**We want good grades**
 
 [⬆ Back to Top](#-izone)
 
 </div>
-]]>
