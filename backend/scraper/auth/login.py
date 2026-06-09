@@ -1,6 +1,10 @@
-from httpc.client import build_client, extract_cookies
-from app.core.redis import get_redis
-from app.models.user import UserLogin
+from scraper.httpc.client import build_client, extract_cookies
+from pydantic import BaseModel
+
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
 
 client = build_client()
 
