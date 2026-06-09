@@ -1,5 +1,5 @@
 import httpx
-from scraper.http.headers import BASE_HEADERS
+from scraper.httpc.headers import BASE_HEADERS
 from app.core.config import settings
 
 
