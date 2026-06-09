@@ -81,7 +81,6 @@ izone-go/
 │   ├── ios/                 # iOS platform configuration
 │   └── test/                # Widget & integration tests
 ├── docker-compose.yml       # Docker orchestration
-└── MSIA_OpenAPI_Spec.json   # OpenAPI specification
 ```
 
 ### How It Works
@@ -187,8 +186,6 @@ Once the backend is running, interactive API docs are available at:
 | `GET` | `/api/dashboard` | Fetch student dashboard |
 | `GET` | `/api/timetable` | Fetch class timetable |
 | `GET` | `/api/profile` | Fetch student profile |
-
-> A complete OpenAPI specification is available in [`MSIA_OpenAPI_Spec.json`](MSIA_OpenAPI_Spec.json)
 
 ---
 
