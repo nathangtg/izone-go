@@ -8,7 +8,3 @@ class UserInformation(BaseModel):
     study_mode: str
     semester: str
     current_semester_period: str
-
-class UserLogin(BaseModel):
-    student_id: str
-    password: str
