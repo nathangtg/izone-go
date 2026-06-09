@@ -2,7 +2,9 @@
 
 Base URL: `http://localhost:8000` (dev) / Docker: `http://izone-backend:8000`
 
-All endpoints accept and return `application/json`. Every endpoint requires the student's iZone credentials in the request body — there is no separate session/token flow at the API level.
+All endpoints accept and return `application/json`.
+
+**Authentication:** call `POST /auth/login` once to get a Bearer token, then pass it as `Authorization: Bearer <token>` on all subsequent requests. See [session-auth.md](session-auth.md) for how this works under the hood.
 
 ---
 
@@ -10,23 +12,20 @@ All endpoints accept and return `application/json`. Every endpoint requires the 
 
 ### `GET /`
 
-Returns service status. No authentication required.
+No authentication required.
 
 **Response `200`**
 ```json
-{
-  "status": "ok",
-  "service": "izone-scraper"
-}
+{ "status": "ok", "service": "izone-go" }
 ```
 
 ---
 
-## Authentication
+## Auth
 
-### `POST /login`
+### `POST /auth/login`
 
-Verifies that the provided credentials produce a valid iZone session. Does not return any student data.
+Login with iZone credentials. Returns a Bearer token that represents the authenticated session.
 
 **Request body**
 ```json
@@ -39,33 +38,32 @@ Verifies that the provided credentials produce a valid iZone session. Does not r
 **Response `200`**
 ```json
 {
-  "status": "ok",
-  "message": "Login successful"
+  "token": "izg_hq4BMnlIodH5FdDQhVgtM5pXPT78uyCd4Nijodpga4o",
+  "token_type": "bearer"
 }
 ```
+
+Store the token in secure storage. It expires after 24 hours — when any protected endpoint returns `401`, re-login and replace the token.
 
 **Response `401`**
 ```json
-{
-  "detail": "Invalid credentials"
-}
+{ "detail": "Login failed — invalid session cookies" }
 ```
 
 ---
 
-## Student data
+## Scraper endpoints
 
-### `POST /profile`
-
-Returns the student's profile parsed from the iZone dashboard.
-
-**Request body**
-```json
-{
-  "username": "22099865",
-  "password": "your_password"
-}
+All endpoints below require:
 ```
+Authorization: Bearer <token>
+```
+
+---
+
+### `GET /profile`
+
+Returns the authenticated student's profile.
 
 **Response `200`**
 ```json
@@ -94,26 +92,11 @@ Returns the student's profile parsed from the iZone dashboard.
 | `semester_period` | string | Human-readable date range |
 | `photo_url` | string \| null | Absolute URL to profile photo |
 
-**Error responses**
-
-| Status | Condition |
-|--------|-----------|
-| `401` | Credentials rejected by iZone |
-| `502` | iZone returned unexpected HTML (portal change) |
-
 ---
 
-### `POST /timetable`
+### `GET /timetable`
 
-Returns the student's current week timetable.
-
-**Request body**
-```json
-{
-  "username": "22099865",
-  "password": "your_password"
-}
-```
+Returns the authenticated student's current week timetable.
 
 **Response `200`**
 ```json
@@ -147,43 +130,81 @@ Returns the student's current week timetable.
 | `classes[].venue` | string | Room or location |
 | `classes[].lecturer` | string | Lecturer name |
 
-**Error responses**
+---
 
-| Status | Condition |
-|--------|-----------|
-| `401` | Credentials rejected by iZone |
-| `502` | iZone returned unexpected HTML (portal change) |
+### `GET /checkin`
+
+Returns the authenticated student's check-in history.
+
+**Response `200`**
+```json
+[
+  {
+    "subject_code": "SWE3033",
+    "class_type": "LECTURE",
+    "group": "1",
+    "session_time": "08-06-2026, 16:00",
+    "checkin_time": "08-06-2026, 16:14"
+  }
+]
+```
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `subject_code` | string | e.g. `SWE3033` |
+| `class_type` | string | `LECTURE` \| `PRACTICAL` \| `TUTORIAL` \| `LAB` |
+| `group` | string | e.g. `1`, `2A` |
+| `session_time` | string | `DD-MM-YYYY, HH:MM` |
+| `checkin_time` | string | `DD-MM-YYYY, HH:MM` |
 
 ---
 
-### `POST /all`
+### `POST /checkin/now`
 
-Logs in once and returns both profile and timetable in a single response.
+Submit a check-in code.
 
 **Request body**
 ```json
-{
-  "username": "22099865",
-  "password": "your_password"
-}
+{ "checkin_code": "1234" }
 ```
 
 **Response `200`**
 ```json
 {
-  "profile": { ... },
-  "timetable": { ... }
+  "message": "Checkin successful.",
+  "notification": {
+    "status": "success",
+    "message": "Checkin successful."
+  }
 }
 ```
 
-The `profile` and `timetable` fields match the shapes documented in `POST /profile` and `POST /timetable` respectively.
+| `notification.status` | Meaning |
+|---|---|
+| `success` | Check-in accepted |
+| `error` | Invalid or expired code |
+| `warning` | Check-in already recorded |
+| `info` | Informational message |
+| `unknown` | Unrecognised alert class |
 
-**Error responses**
+`notification` is `null` if the portal returns no alert element.
 
-| Status | Condition |
-|--------|-----------|
-| `401` | Credentials rejected by iZone |
-| `502` | iZone returned unexpected HTML (portal change) |
+---
+
+### `GET /all`
+
+Login once and return profile, timetable, and check-in history in a single response.
+
+**Response `200`**
+```json
+{
+  "profile": { ... },
+  "timetable": { ... },
+  "checkin": [ ... ]
+}
+```
+
+The `profile`, `timetable`, and `checkin` fields match the shapes documented above.
 
 ---
 
@@ -192,10 +213,13 @@ The `profile` and `timetable` fields match the shapes documented in `POST /profi
 All errors follow FastAPI's default format:
 
 ```json
-{
-  "detail": "Human-readable error message"
-}
+{ "detail": "Human-readable error message" }
 ```
+
+| Status | Condition |
+|--------|-----------|
+| `401` | Missing, expired, or invalid Bearer token |
+| `502` | iZone returned unexpected HTML (portal may have changed) |
 
 ---
 
@@ -204,8 +228,8 @@ All errors follow FastAPI's default format:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `BASE_URL` | `https://izone.sunway.edu.my` | iZone portal base URL |
-| `REDIS_URL` | `redis://localhost:6379` | Redis connection string |
-| `SESSION_TTL` | `86400` | Session cookie TTL in seconds (24h) |
+| `REDIS_URL` | `redis://localhost:6379` | Redis connection string (use `redis://redis:6379` in Docker) |
+| `SESSION_TTL` | `86400` | Bearer token TTL in seconds (24h) |
 | `PING_INTERVAL_MINUTES` | `10` | Background session keep-alive interval |
-| `IZONE_USERNAME` | — | Optional: pre-seeded credentials |
-| `IZONE_PASSWORD` | — | Optional: pre-seeded credentials |
+| `IZONE_USERNAME` | — | Optional: pre-seeded credentials for tests |
+| `IZONE_PASSWORD` | — | Optional: pre-seeded credentials for tests |

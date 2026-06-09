@@ -1,69 +1,102 @@
-from fastapi import APIRouter, HTTPException
+import httpx
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
-from app.models.requests import LoginRequest
-from app.api.service import scrape_checkin, scrape_profile, scrape_timetable, scrape_all
+from app.models.requests import LoginRequest, CheckinRequest
+from app.dependencies import get_session
+from app.api.service import (
+    create_session,
+    fetch_profile,
+    fetch_timetable,
+    fetch_checkin_history,
+    fetch_checkin_now,
+    fetch_all,
+)
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
-from scraper.parser.icheckin import CheckinHistoryItem
+from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
 from pydantic import BaseModel
 
 router = APIRouter()
 
 
+class TokenResponse(BaseModel):
+    token: str
+    token_type: str = "bearer"
+
+
+class CheckinCodeRequest(BaseModel):
+    checkin_code: str
+
+
 class FullResponse(BaseModel):
-    profile: ProfileResponse
+    profile:   ProfileResponse
     timetable: TimetableResponse
-    checkin: list[CheckinHistoryItem]
+    checkin:   list[CheckinHistoryItem]
 
 
-@router.post("/login")
+# Auth
+
+@router.post("/auth/login", response_model=TokenResponse, tags=["auth"])
 async def login(req: LoginRequest):
-    """Verify credentials are valid by performing a login."""
-    from app.api.service import verify_login
-    result = await verify_login(req.username, req.password)
-    if not result:
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-    return {"status": "ok", "message": "Login successful"}
-
-
-@router.post("/profile", response_model=ProfileResponse)
-async def get_profile(req: LoginRequest):
-    """Login and return the parsed student profile."""
+    """
+    Login with student credentials.
+    Returns a Bearer token to use in all subsequent requests.
+    Swagger: click **Authorize** and paste the token value.
+    """
     try:
-        return await scrape_profile(req.username, req.password)
+        token = await create_session(req.username, req.password)
+        return TokenResponse(token=token)
     except PermissionError as e:
         raise HTTPException(status_code=401, detail=str(e))
+
+
+# ── Scraped data (all require Bearer token) ───────────────────────────────────
+
+@router.get("/profile", response_model=ProfileResponse, tags=["scraper"])
+async def get_profile(client: httpx.AsyncClient = Depends(get_session)):
+    """Return the authenticated student's profile."""
+    try:
+        return await fetch_profile(client)
     except ValueError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
 
-@router.post("/timetable", response_model=TimetableResponse)
-async def get_timetable(req: LoginRequest):
-    """Login and return the parsed timetable."""
+@router.get("/timetable", response_model=TimetableResponse, tags=["scraper"])
+async def get_timetable(client: httpx.AsyncClient = Depends(get_session)):
+    """Return the authenticated student's timetable."""
     try:
-        return await scrape_timetable(req.username, req.password)
-    except PermissionError as e:
-        raise HTTPException(status_code=401, detail=str(e))
+        return await fetch_timetable(client)
     except ValueError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
-@router.post("/checkin", response_model=ProfileResponse)
-async def checkin(req: LoginRequest):
-    """Perform a check-in and return the updated profile."""
+
+@router.get("/checkin", response_model=list[CheckinHistoryItem], tags=["scraper"])
+async def get_checkin_history(client: httpx.AsyncClient = Depends(get_session)):
+    """Return the authenticated student's check-in history."""
     try:
-        return await scrape_checkin(req.username, req.password)
-    except PermissionError as e:
-        raise HTTPException(status_code=401, detail=str(e))
+        return await fetch_checkin_history(client)
     except ValueError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
-@router.post("/all", response_model=FullResponse)
-async def get_all(req: LoginRequest):
-    """Login and return both profile and timetable in one call."""
+
+@router.post("/checkin/now", response_model=CheckinResponse, tags=["scraper"])
+async def checkin_now(
+    req: CheckinCodeRequest,
+    client: httpx.AsyncClient = Depends(get_session),
+):
+    """Submit a check-in code."""
     try:
-        profile, timetable = await scrape_all(req.username, req.password)
-        return FullResponse(profile=profile, timetable=timetable)
-    except PermissionError as e:
-        raise HTTPException(status_code=401, detail=str(e))
+        return await fetch_checkin_now(client, req.checkin_code)
+    except ValueError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@router.get("/all", response_model=FullResponse, tags=["scraper"])
+async def get_all(client: httpx.AsyncClient = Depends(get_session)):
+    """Return profile, timetable, and check-in history in one call."""
+    try:
+        profile, timetable, checkin = await fetch_all(client)
+        return FullResponse(profile=profile, timetable=timetable, checkin=checkin)
     except ValueError as e:
         raise HTTPException(status_code=502, detail=str(e))
