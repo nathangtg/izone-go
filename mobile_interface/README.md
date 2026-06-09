@@ -1,6 +1,6 @@
 # mobile_interface
 
-A new Flutter project.
+A new Flutter project for iZone-Go.
 
 ## Getting Started
 
