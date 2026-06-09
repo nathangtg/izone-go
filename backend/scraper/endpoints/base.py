@@ -29,6 +29,22 @@ class BaseEndpoint:
 
         return response.text
 
+    async def _post(self, path: str, data: dict, referer: str | None = None) -> str:
+        """
+        Performs a form-encoded POST and returns raw HTML.
+        Raises SessionExpiredException if redirected to login.
+        Raises httpx.HTTPStatusError on non-2xx responses.
+        """
+        headers = {"Referer": referer} if referer else {}
+
+        response = await self.client.post(path, data=data, headers=headers)
+        response.raise_for_status()
+
+        if not is_session_alive(response):
+            raise SessionExpiredException(f"Session expired on POST {path}")
+
+        return response.text
+
 
 class SessionExpiredException(Exception):
     """Raised when izone silently redirects to /login."""
