@@ -5,7 +5,7 @@ from app.core.config import settings
 
 def build_client(cookies: dict | None = None) -> httpx.AsyncClient:
     """
-    Factory — creates a fresh httpx client preloaded with
+    Factory that creates a fresh httpx client preloaded with
     base headers and optionally injected cookies from Redis.
     """
     return httpx.AsyncClient(
@@ -31,7 +31,7 @@ def inject_cookies(
 
 def extract_cookies(client: httpx.AsyncClient) -> dict:
     """
-    Pulls only the auth-relevant cookies — ignores GA noise.
+    Pulls only the auth-relevant cookies and ignores GA noise.
     Called after login and after every ping to catch rotated cookies.
     """
     return {
