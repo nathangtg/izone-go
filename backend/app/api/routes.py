@@ -1,9 +1,10 @@
 from fastapi import APIRouter, HTTPException
 
 from app.models.requests import LoginRequest
-from app.api.service import scrape_profile, scrape_timetable, scrape_all
+from app.api.service import scrape_checkin, scrape_profile, scrape_timetable, scrape_all
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
+from scraper.parser.icheckin import CheckinHistoryItem
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -12,6 +13,7 @@ router = APIRouter()
 class FullResponse(BaseModel):
     profile: ProfileResponse
     timetable: TimetableResponse
+    checkin: list[CheckinHistoryItem]
 
 
 @router.post("/login")
@@ -45,6 +47,15 @@ async def get_timetable(req: LoginRequest):
     except ValueError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
+@router.post("/checkin", response_model=ProfileResponse)
+async def checkin(req: LoginRequest):
+    """Perform a check-in and return the updated profile."""
+    try:
+        return await scrape_checkin(req.username, req.password)
+    except PermissionError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
 @router.post("/all", response_model=FullResponse)
 async def get_all(req: LoginRequest):

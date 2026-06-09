@@ -1,5 +1,5 @@
 """
-Integration test: Login → Profile → Timetable
+Integration test: Login → Profile → Timetable → Checkin
 Run with: uv run pytest test/test_scraper_flow.py -v -s
 """
 
@@ -8,8 +8,15 @@ import pytest
 from scraper.httpc.client import extract_cookies, is_session_alive
 from scraper.endpoints.dashboard import ProfileEndpoint
 from scraper.endpoints.timetable import TimetableEndpoint
+from scraper.endpoints.checkin import CheckinEndpoint
 from scraper.parser.profile import parse_profile, ProfileResponse
 from scraper.parser.timetable import parse_timetable, TimetableResponse
+from scraper.parser.icheckin import (
+    parse_checkin_history,
+    parse_checkin_response,
+    CheckinHistoryItem,
+    CheckinResponse,
+)
 
 
 # Tests
@@ -158,3 +165,86 @@ async def test_full_flow(auth_client):
     assert profile.name,       "profile name empty"
     assert profile.student_id, "student_id empty"
     assert isinstance(timetable.classes, list)
+
+
+# ── Check-in tests ────────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_checkin_history_endpoint(auth_client):
+    """Fetch and parse check-in history via CheckinEndpoint."""
+    history = await CheckinEndpoint(auth_client).fetch_history()
+
+    print(f"\n{'='*60}")
+    print(f" CHECKIN HISTORY ENDPOINT")
+    print(f"{'='*60}")
+    print(f"  Total records: {len(history)}")
+    for item in history:
+        print(f"  {item.subject_code} | {item.class_type} | Group {item.group}")
+        print(f"    Session: {item.session_time}  Checked in: {item.checkin_time}")
+
+    assert isinstance(history, list)
+    for item in history:
+        assert isinstance(item, CheckinHistoryItem)
+        assert item.subject_code, "subject_code is empty"
+        assert item.class_type in {"LECTURE", "PRACTICAL", "TUTORIAL", "LAB"}
+        assert item.group,        "group is empty"
+        assert item.session_time, "session_time is empty"
+        assert item.checkin_time, "checkin_time is empty"
+
+
+@pytest.mark.asyncio
+async def test_checkin_history_parser_raw(auth_client):
+    """Hit /icheckin directly and run parse_checkin_history() on raw HTML."""
+    response = await auth_client.get("/icheckin", headers={
+        "Referer": "https://izone.sunway.edu.my"
+    })
+
+    print(f"\n{'='*60}")
+    print(f" CHECKIN HISTORY PARSER (RAW)")
+    print(f"{'='*60}")
+    print(f"  Final URL:     {response.url}")
+    print(f"  Status:        {response.status_code}")
+    print(f"  Session alive: {is_session_alive(response)}")
+
+    if not is_session_alive(response):
+        pytest.fail(f"Redirected to login — url: {response.url}")
+
+    history = parse_checkin_history(response.text)
+
+    print(f"  Total records: {len(history)}")
+    for i, item in enumerate(history):
+        print(f"\n  Record {i + 1}:")
+        print(f"    subject_code: '{item.subject_code}'")
+        print(f"    class_type:   '{item.class_type}'")
+        print(f"    group:        '{item.group}'")
+        print(f"    session_time: '{item.session_time}'")
+        print(f"    checkin_time: '{item.checkin_time}'")
+
+    assert isinstance(history, list)
+
+
+@pytest.mark.asyncio
+async def test_full_flow_with_checkin(auth_client):
+    """End-to-end: profile + timetable + check-in history from the same session."""
+    profile   = await ProfileEndpoint(auth_client).fetch()
+    timetable = await TimetableEndpoint(auth_client).fetch()
+    history   = await CheckinEndpoint(auth_client).fetch_history()
+
+    print(f"\n{'='*60}")
+    print(f" FULL FLOW SUMMARY (WITH CHECKIN)")
+    print(f"{'='*60}")
+    print(f"  Student:            {profile.name} ({profile.student_id})")
+    print(f"  Programme:          {profile.programme} ({profile.programme_code})")
+    print(f"  Semester:           {profile.semester} | {profile.semester_period}")
+    print(f"  Classes this week:  {len(timetable.classes)}")
+    print(f"  Check-in records:   {len(history)}")
+
+    if history:
+        h = history[0]
+        print(f"  Last check-in:      {h.subject_code} {h.class_type} Group {h.group}")
+        print(f"                      Session {h.session_time} → in at {h.checkin_time}")
+
+    assert profile.name,       "profile name empty"
+    assert profile.student_id, "student_id empty"
+    assert isinstance(timetable.classes, list)
+    assert isinstance(history, list)
