@@ -30,5 +30,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Create dummy env file
+        run: touch ./backend/.env
+
       - name: Verify docker-compose config
         run: docker compose config --quiet
