@@ -1,4 +1,4 @@
-<![CDATA[# Security Policy
+# Security Policy
 
 ## Current Deployment Model
 
@@ -67,4 +67,3 @@ When iZone is hosted on a cloud endpoint, this policy will expand to cover:
 3. **Review dependencies**: Check for known vulnerabilities before adding new packages
 4. **Sanitize scraped content**: Never trust raw HTML from external sources
 5. **Keep credentials local**: All authentication data stays on the user's machine
-]]>
