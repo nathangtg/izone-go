@@ -11,3 +11,6 @@ wheels/
 
 # Environment variables
 .env
+
+# Pytest Cache
+.pytest_cache/
