@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎓 iZone
+# iZone-Go
 
 **A streamlined mobile experience for Sunway University students**
 
