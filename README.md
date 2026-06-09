@@ -2,7 +2,7 @@
 
 # iZone-Go
 
-**A streamlined mobile experience for Sunway University students**
+**Sunway Students know iZone website sucks so we made a better one (kinda)**
 
 [![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12+-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
