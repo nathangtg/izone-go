@@ -56,7 +56,9 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
   }
 
   void _clearCode() {
-    for (var controller in _controllers) controller.clear();
+    for (var controller in _controllers) {
+      controller.clear();
+    }
     _focusNodes[0].requestFocus();
     ref.read(checkinProvider.notifier).reset();
   }
