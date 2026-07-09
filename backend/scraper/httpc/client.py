@@ -13,7 +13,7 @@ def build_client(cookies: dict | None = None) -> httpx.AsyncClient:
         headers=BASE_HEADERS,
         cookies=cookies or {},
         follow_redirects=True,              # handles 302 back to /login
-        timeout=httpx.Timeout(10.0),
+        timeout=httpx.Timeout(60.0),
     )
 
 

@@ -12,12 +12,14 @@ from app.api.service import (
     fetch_checkin_history,
     fetch_checkin_now,
     fetch_all,
+    fetch_finance,
     InvalidCredentialsError,
 )
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
 from scraper.parser.exam_timetable import ExamTimetableResponse
 from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
+from scraper.parser.finance import FinanceResponse
 from scraper.endpoints.base import SessionExpiredException
 
 router = APIRouter()
@@ -118,6 +120,15 @@ async def get_exam_timetable(client: httpx.AsyncClient = Depends(get_session)):
     """Return the authenticated student's exam timetable."""
     try:
         return await fetch_exam_timetable(client)
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
+
+
+@router.get("/finance", response_model=FinanceResponse, tags=["scraper"])
+async def get_finance(client: httpx.AsyncClient = Depends(get_session)):
+    """Return the authenticated student's finance information."""
+    try:
+        return await fetch_finance(client)
     except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
         raise _scraper_error(e)
 
