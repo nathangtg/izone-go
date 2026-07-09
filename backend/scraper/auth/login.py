@@ -1,4 +1,4 @@
-from scraper.httpc.client import build_client, extract_cookies
+from scraper.httpc.client import build_client, extract_cookies, is_session_alive
 from pydantic import BaseModel
 
 
@@ -18,4 +18,8 @@ async def login(user: UserLogin) -> dict:
     }
     response = await client.post("/login", data=payload)
     response.raise_for_status()  # raises if login failed (e.g. 401)
+    
+    if not is_session_alive(response):
+        raise PermissionError("Invalid login credentials")
+
     return extract_cookies(client)

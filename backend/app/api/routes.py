@@ -8,12 +8,15 @@ from app.api.service import (
     create_session,
     fetch_profile,
     fetch_timetable,
+    fetch_exam_timetable,
     fetch_checkin_history,
     fetch_checkin_now,
     fetch_all,
+    InvalidCredentialsError,
 )
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
+from scraper.parser.exam_timetable import ExamTimetableResponse
 from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
 from scraper.endpoints.base import SessionExpiredException
 
@@ -30,9 +33,10 @@ class CheckinCodeRequest(BaseModel):
 
 
 class FullResponse(BaseModel):
-    profile:   ProfileResponse
-    timetable: TimetableResponse
-    checkin:   list[CheckinHistoryItem]
+    profile:        ProfileResponse
+    timetable:      TimetableResponse
+    exam_timetable: ExamTimetableResponse
+    checkin:        list[CheckinHistoryItem]
 
 
 # Auth
@@ -47,8 +51,17 @@ async def login(req: LoginRequest):
     try:
         token = await create_session(req.username, req.password)
         return TokenResponse(token=token)
+    except InvalidCredentialsError as e:
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "error":        e.message,
+                "max_attempts": e.max_attempts,
+            },
+        )
     except PermissionError as e:
         raise HTTPException(status_code=401, detail=str(e))
+
 
 
 # ── Scraped data (all require Bearer token) ───────────────────────────────────
@@ -100,11 +113,25 @@ async def checkin_now(
         raise _scraper_error(e)
 
 
+@router.get("/exam-timetable", response_model=ExamTimetableResponse, tags=["scraper"])
+async def get_exam_timetable(client: httpx.AsyncClient = Depends(get_session)):
+    """Return the authenticated student's exam timetable."""
+    try:
+        return await fetch_exam_timetable(client)
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
+
+
 @router.get("/all", response_model=FullResponse, tags=["scraper"])
 async def get_all(client: httpx.AsyncClient = Depends(get_session)):
-    """Return profile, timetable, and check-in history in one call."""
+    """Return profile, timetable, exam timetable, and check-in history in one call."""
     try:
-        profile, timetable, checkin = await fetch_all(client)
-        return FullResponse(profile=profile, timetable=timetable, checkin=checkin)
+        profile, timetable, exam_timetable, checkin = await fetch_all(client)
+        return FullResponse(
+            profile=profile,
+            timetable=timetable,
+            exam_timetable=exam_timetable,
+            checkin=checkin,
+        )
     except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
         raise _scraper_error(e)
