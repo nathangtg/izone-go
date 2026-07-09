@@ -1,7 +1,7 @@
 import httpx
 from bs4 import BeautifulSoup
 
-from scraper.httpc.client import build_client, extract_cookies
+from scraper.httpc.client import build_client, extract_cookies, is_session_alive
 from scraper.auth.session import is_valid
 from scraper.endpoints.dashboard import ProfileEndpoint
 from scraper.endpoints.timetable import TimetableEndpoint
@@ -11,7 +11,20 @@ from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
 from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
 from scraper.parser.exam_timetable import ExamTimetableResponse
+from scraper.parser.login import parse_login_error
 from app.core.security import generate_token, store_session
+
+
+class InvalidCredentialsError(PermissionError):
+    """
+    Raised when izone returns a login error message.
+    Carries the parsed error text and max allowed attempts.
+    """
+
+    def __init__(self, message: str, max_attempts: int = 5):
+        self.message      = message
+        self.max_attempts = max_attempts
+        super().__init__(message)
 
 
 async def _authenticate(client: httpx.AsyncClient, username: str, password: str) -> None:
@@ -30,9 +43,37 @@ async def _authenticate(client: httpx.AsyncClient, username: str, password: str)
     })
     response.raise_for_status()
 
+    # ── Step 1: Redirect check ────────────────────────────────────────────
+    # With follow_redirects=True, if izone rejects the credentials it
+    # redirects back to /login.  The final URL will contain "/login".
+    # PHP session cookies (BNES_ci_session, BNES_PHPSESSID) are set on
+    # every request regardless, so we cannot rely on cookie presence alone.
+    if not is_session_alive(response):
+        # We landed back on /login — credentials were rejected.
+
+        # ── Step 2: Try to parse the specific error message ───────────
+        # The red #msg div ("Invalid Student ID or Password …") may be
+        # present in the response HTML.
+        login_error = parse_login_error(response.text)
+        if login_error:
+            raise InvalidCredentialsError(
+                message=login_error.message,
+                max_attempts=login_error.max_attempts,
+            )
+
+        # No specific error found — generic rejection
+        raise InvalidCredentialsError(
+            message="Invalid Student ID or Password.",
+            max_attempts=5,
+        )
+
+    # ── Step 3: Sanity-check cookies (fallback) ───────────────────────────
+    # We were NOT redirected to /login, but verify the cookies are actually
+    # present. This catches edge-cases where izone silently fails.
     cookies = extract_cookies(client)
     if not is_valid(cookies):
         raise PermissionError("Login failed — invalid session cookies")
+
 
 
 async def verify_login(username: str, password: str) -> bool:

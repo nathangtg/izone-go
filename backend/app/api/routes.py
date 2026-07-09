@@ -12,6 +12,7 @@ from app.api.service import (
     fetch_checkin_history,
     fetch_checkin_now,
     fetch_all,
+    InvalidCredentialsError,
 )
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
@@ -50,8 +51,17 @@ async def login(req: LoginRequest):
     try:
         token = await create_session(req.username, req.password)
         return TokenResponse(token=token)
+    except InvalidCredentialsError as e:
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "error":        e.message,
+                "max_attempts": e.max_attempts,
+            },
+        )
     except PermissionError as e:
         raise HTTPException(status_code=401, detail=str(e))
+
 
 
 # ── Scraped data (all require Bearer token) ───────────────────────────────────
