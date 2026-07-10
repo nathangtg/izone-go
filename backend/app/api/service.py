@@ -7,10 +7,12 @@ from scraper.endpoints.dashboard import ProfileEndpoint
 from scraper.endpoints.timetable import TimetableEndpoint
 from scraper.endpoints.checkin import CheckinEndpoint
 from scraper.endpoints.exam_timetable import ExamTimetableEndpoint
+from scraper.endpoints.finance import FinanceEndpoint
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
 from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
 from scraper.parser.exam_timetable import ExamTimetableResponse
+from scraper.parser.finance import FinanceResponse
 from scraper.parser.login import parse_login_error
 from app.core.security import generate_token, store_session
 
@@ -120,6 +122,10 @@ async def fetch_exam_timetable(client: httpx.AsyncClient) -> ExamTimetableRespon
     return await ExamTimetableEndpoint(client).fetch()
 
 
+async def fetch_finance(client: httpx.AsyncClient) -> FinanceResponse:
+    return await FinanceEndpoint(client).fetch()
+
+
 async def fetch_checkin_now(
     client: httpx.AsyncClient, checkin_code: str
 ) -> CheckinResponse:
@@ -157,6 +163,14 @@ async def scrape_exam_timetable(username: str, password: str) -> ExamTimetableRe
     async with client:
         await _authenticate(client, username, password)
         return await ExamTimetableEndpoint(client).fetch()
+
+
+async def scrape_finance(username: str, password: str) -> FinanceResponse:
+    """Login and fetch the finance data."""
+    client = build_client()
+    async with client:
+        await _authenticate(client, username, password)
+        return await FinanceEndpoint(client).fetch()
 
 
 async def scrape_all(username: str, password: str) -> tuple[ProfileResponse, TimetableResponse, ExamTimetableResponse, list[CheckinHistoryItem]]:

@@ -45,3 +45,6 @@ volumes:
 networks:
   izone-network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.200.0/24
