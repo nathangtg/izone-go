@@ -9,6 +9,8 @@ from app.api.service import (
     fetch_profile,
     fetch_timetable,
     fetch_exam_timetable,
+    fetch_exam_results,
+    fetch_attendance,
     fetch_checkin_history,
     fetch_checkin_now,
     fetch_all,
@@ -18,8 +20,10 @@ from app.api.service import (
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
 from scraper.parser.exam_timetable import ExamTimetableResponse
+from scraper.parser.exam_results import ExamResultsResponse
 from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
 from scraper.parser.finance import FinanceResponse
+from scraper.parser.attendance import AttendanceResponse
 from scraper.endpoints.base import SessionExpiredException
 
 router = APIRouter()
@@ -129,6 +133,24 @@ async def get_finance(client: httpx.AsyncClient = Depends(get_session)):
     """Return the authenticated student's finance information."""
     try:
         return await fetch_finance(client)
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
+
+
+@router.get("/exam-results", response_model=ExamResultsResponse, tags=["scraper"])
+async def get_exam_results(client: httpx.AsyncClient = Depends(get_session)):
+    """Return the authenticated student's exam results for all semesters."""
+    try:
+        return await fetch_exam_results(client)
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
+
+
+@router.get("/attendance", response_model=AttendanceResponse, tags=["scraper"])
+async def get_attendance(client: httpx.AsyncClient = Depends(get_session)):
+    """Return the authenticated student's absence records."""
+    try:
+        return await fetch_attendance(client)
     except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
         raise _scraper_error(e)
 

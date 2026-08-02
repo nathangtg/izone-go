@@ -173,6 +173,17 @@ async def test_get_all(api_client, token):
     assert isinstance(data.get("checkin"), list)
 
 
+async def test_get_attendance(api_client, token):
+    """GET /attendance returns an AttendanceResponse with an absences list."""
+    response = await api_client.get("/attendance", headers={
+        "Authorization": f"Bearer {token}"
+    })
+
+    assert response.status_code == 200
+    assert isinstance(response.json().get("absences"), list)
+
+
+
 # Public endpoints
 async def test_health_check(api_client):
     """GET / returns {"status": "ok"} without authentication."""
