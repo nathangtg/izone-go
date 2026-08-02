@@ -200,6 +200,59 @@ def test_no_table_returns_empty_list():
     assert result.absences == []
 
 
+REAL_IZONE_ATTENDANCE_HTML = """
+<div class="col-xs-12">
+    <div class="visible-xs">
+    <div class="alert alert-warning hidden-print text-center table-alert" style="display: none;">
+    Slide your screen to the right and left to view more content.		</div>
+    </div>
+    <div class="table-responsive">
+    <table class="table table-bordered">
+    <tbody><tr class="izoneThead">
+    <th class="tableHeader_bg">Subject Code</th>
+    <th class="tableHeader_bg">Description</th>
+    <th class="tableHeader_bg">Class Type</th>
+    <th class="tableHeader_bg">Group</th>
+    <th class="tableHeader_bg">Date</th>
+    <th class="tableHeader_bg">Session</th>
+    <th class="tableHeader_bg">Reason</th>
+    </tr>
+    <tr class="odd_cls"><td>SWE3033</td><td>SOFTWARE PROCESSES</td><td>P</td><td>3</td><td>29-JUL-26</td><td>10:00 AM</td><td></td></tr>
+    <tr class="even_cls"><td>CSC3209</td><td>SOFTWARE ARCHITECTURE AND DESIGN PATTERNS</td><td>P</td><td>3</td><td>28-JUL-26</td><td>10:00 AM</td><td></td></tr>
+    <tr class="odd_cls"><td>CSC2074</td><td>MOBILE APPLICATION DEVELOPMENT</td><td>P</td><td>4</td><td>23-JUL-26</td><td>04:00 PM</td><td></td></tr>
+    <tr class="even_cls"><td>CSC3209</td><td>SOFTWARE ARCHITECTURE AND DESIGN PATTERNS</td><td>P</td><td>3</td><td>21-JUL-26</td><td>10:00 AM</td><td></td></tr>
+    <tr class="odd_cls"><td>CSC3209</td><td>SOFTWARE ARCHITECTURE AND DESIGN PATTERNS</td><td>P</td><td>3</td><td>14-JUL-26</td><td>10:00 AM</td><td></td></tr>
+    <tr class="even_cls"><td>SWE3033</td><td>SOFTWARE PROCESSES</td><td>P</td><td>3</td><td>01-JUL-26</td><td>10:00 AM</td><td></td></tr>
+    <tr class="odd_cls"><td>CSC3209</td><td>SOFTWARE ARCHITECTURE AND DESIGN PATTERNS</td><td>P</td><td>3</td><td>30-JUN-26</td><td>10:00 AM</td><td></td></tr>
+    <tr class="even_cls"><td>SWE3033</td><td>SOFTWARE PROCESSES</td><td>L</td><td>1</td><td>29-JUN-26</td><td>03:30 PM</td><td></td></tr>
+    <tr class="odd_cls"><td>CSC2074</td><td>MOBILE APPLICATION DEVELOPMENT</td><td>L</td><td>1</td><td>09-JUN-26</td><td>01:00 PM</td><td></td></tr>
+    <tr class="even_cls"><td>CSC3209</td><td>SOFTWARE ARCHITECTURE AND DESIGN PATTERNS</td><td>P</td><td>3</td><td>09-JUN-26</td><td>10:00 AM</td><td></td></tr>
+    <tr class="odd_cls"><td>SWE3033</td><td>SOFTWARE PROCESSES</td><td>L</td><td>1</td><td>18-MAY-26</td><td>04:00 PM</td><td></td></tr>
+    </tbody></table>
+    </div>
+</div>
+"""
+
+
+def test_attendance_user_snippet():
+    """Real iZone attendance structure must return all 11 records."""
+    result = parse_attendance(REAL_IZONE_ATTENDANCE_HTML)
+    assert len(result.absences) == 11
+
+    rec1 = result.absences[0]
+    assert rec1.subject_code == "SWE3033"
+    assert rec1.description == "SOFTWARE PROCESSES"
+    assert rec1.class_type == "P"
+    assert rec1.group == 3
+    assert rec1.date == "2026-07-29"
+    assert rec1.session == "10:00 AM"
+    assert rec1.reason is None
+
+    rec11 = result.absences[10]
+    assert rec11.subject_code == "SWE3033"
+    assert rec11.date == "2026-05-18"
+
+
 # ── Model construction ────────────────────────────────────────────────────────
 
 def test_absence_record_model():
@@ -219,3 +272,4 @@ def test_absence_record_model():
 def test_attendance_response_empty():
     resp = AttendanceResponse(absences=[])
     assert resp.absences == []
+

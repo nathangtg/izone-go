@@ -76,7 +76,20 @@ def parse_attendance(html: str) -> AttendanceResponse:
     """
     soup = BeautifulSoup(html, "lxml")
 
-    table = soup.select_one("table.table-bordered")
+    # Find the target attendance table (scan all tables on the page)
+    table = None
+    for tbl in soup.find_all("table"):
+        header_text = tbl.get_text(strip=True).lower()
+        if "subject code" in header_text or "class type" in header_text:
+            table = tbl
+            break
+        for tr in tbl.find_all("tr"):
+            if len(tr.find_all("td", recursive=False)) >= 7:
+                table = tbl
+                break
+        if table:
+            break
+
     if not table:
         return AttendanceResponse(absences=[])
 
@@ -94,9 +107,10 @@ def parse_attendance(html: str) -> AttendanceResponse:
             if "alert" in td_classes:
                 continue
 
-        cols = row.find_all("td")
+        cols = row.find_all("td", recursive=False)
         if len(cols) < 7:
             continue
+
 
         subject_code = cols[0].get_text(strip=True)
         description  = cols[1].get_text(strip=True)
