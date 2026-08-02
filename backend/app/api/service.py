@@ -7,12 +7,16 @@ from scraper.endpoints.dashboard import ProfileEndpoint
 from scraper.endpoints.timetable import TimetableEndpoint
 from scraper.endpoints.checkin import CheckinEndpoint
 from scraper.endpoints.exam_timetable import ExamTimetableEndpoint
+from scraper.endpoints.exam_results import ExamResultsEndpoint
 from scraper.endpoints.finance import FinanceEndpoint
+from scraper.endpoints.attendance import AttendanceEndpoint
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
 from scraper.parser.icheckin import CheckinHistoryItem, CheckinResponse
 from scraper.parser.exam_timetable import ExamTimetableResponse
+from scraper.parser.exam_results import ExamResultsResponse
 from scraper.parser.finance import FinanceResponse
+from scraper.parser.attendance import AttendanceResponse
 from scraper.parser.login import parse_login_error
 from app.core.security import generate_token, store_session
 
@@ -126,6 +130,19 @@ async def fetch_finance(client: httpx.AsyncClient) -> FinanceResponse:
     return await FinanceEndpoint(client).fetch()
 
 
+async def fetch_exam_results(client: httpx.AsyncClient) -> ExamResultsResponse:
+    return await ExamResultsEndpoint(client).fetch_all_results()
+
+
+async def fetch_progress_report(client: httpx.AsyncClient, url: str) -> bytes:
+    return await ExamResultsEndpoint(client).download_progress_report(url)
+
+
+
+async def fetch_attendance(client: httpx.AsyncClient) -> AttendanceResponse:
+    return await AttendanceEndpoint(client).fetch()
+
+
 async def fetch_checkin_now(
     client: httpx.AsyncClient, checkin_code: str
 ) -> CheckinResponse:
@@ -171,6 +188,22 @@ async def scrape_finance(username: str, password: str) -> FinanceResponse:
     async with client:
         await _authenticate(client, username, password)
         return await FinanceEndpoint(client).fetch()
+
+
+async def scrape_exam_results(username: str, password: str) -> ExamResultsResponse:
+    """Login and fetch exam results for all semesters."""
+    client = build_client()
+    async with client:
+        await _authenticate(client, username, password)
+        return await ExamResultsEndpoint(client).fetch_all_results()
+
+
+async def scrape_attendance(username: str, password: str) -> AttendanceResponse:
+    """Login and fetch the attendance (absence records)."""
+    client = build_client()
+    async with client:
+        await _authenticate(client, username, password)
+        return await AttendanceEndpoint(client).fetch()
 
 
 async def scrape_all(username: str, password: str) -> tuple[ProfileResponse, TimetableResponse, ExamTimetableResponse, list[CheckinHistoryItem]]:

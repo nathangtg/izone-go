@@ -160,3 +160,34 @@ async def test_full_flow_with_checkin_history(auth_client):
     assert profile.student_id, "profile.student_id is empty"
     assert isinstance(timetable.classes, list)
     assert isinstance(history, list)
+
+
+# Attendance
+
+async def test_attendance_endpoint(auth_client):
+    """AttendanceEndpoint must return an AttendanceResponse."""
+    from scraper.endpoints.attendance import AttendanceEndpoint
+    from scraper.parser.attendance import AttendanceResponse
+
+    attendance = await AttendanceEndpoint(auth_client).fetch()
+
+    assert isinstance(attendance, AttendanceResponse)
+    assert isinstance(attendance.absences, list)
+
+
+async def test_attendance_parser_on_raw_html(auth_client):
+    """GET /attendance raw HTML must parse into a valid AttendanceResponse."""
+    response = await auth_client.get("/attendance", headers={
+        "Referer": "https://izone.sunway.edu.my/"
+    })
+    response.raise_for_status()
+
+    if not is_session_alive(response):
+        pytest.fail(f"Session expired — redirected to {response.url}")
+
+    from scraper.parser.attendance import parse_attendance, AttendanceResponse
+    attendance = parse_attendance(response.text)
+
+    assert isinstance(attendance, AttendanceResponse)
+    assert isinstance(attendance.absences, list)
+
