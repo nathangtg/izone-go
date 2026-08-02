@@ -5,6 +5,7 @@ import pytest
 from scraper.parser.exam_results import (
     parse_semester_options,
     parse_exam_results,
+    parse_progress_report_url,
     find_default_semester_key,
     _parse_date,
     _parse_score,
@@ -315,18 +316,20 @@ def test_find_default_semester_key_no_selected_attr():
 
 # ── parse_exam_results — normal data ─────────────────────────────────────────
 
+# ── parse_exam_results — normal data ─────────────────────────────────────────
+
 def test_results_available_status():
-    status, subjects = parse_exam_results(RESULTS_TABLE_HTML)
+    status, subjects, _ = parse_exam_results(RESULTS_TABLE_HTML)
     assert status == "RESULTS_AVAILABLE"
 
 
 def test_results_subject_count():
-    _, subjects = parse_exam_results(RESULTS_TABLE_HTML)
+    _, subjects, _ = parse_exam_results(RESULTS_TABLE_HTML)
     assert len(subjects) == 2
 
 
 def test_results_first_subject():
-    _, subjects = parse_exam_results(RESULTS_TABLE_HTML)
+    _, subjects, _ = parse_exam_results(RESULTS_TABLE_HTML)
     subj = subjects[0]
 
     assert subj.code == "CSC2103"
@@ -338,7 +341,7 @@ def test_results_first_subject():
 
 
 def test_results_first_subject_assessments():
-    _, subjects = parse_exam_results(RESULTS_TABLE_HTML)
+    _, subjects, _ = parse_exam_results(RESULTS_TABLE_HTML)
     subj = subjects[0]
 
     assert subj.continuous_assessment.scored == 47.58
@@ -348,7 +351,7 @@ def test_results_first_subject_assessments():
 
 
 def test_results_second_subject():
-    _, subjects = parse_exam_results(RESULTS_TABLE_HTML)
+    _, subjects, _ = parse_exam_results(RESULTS_TABLE_HTML)
     subj = subjects[1]
 
     assert subj.code == "BAA1034"
@@ -362,7 +365,7 @@ def test_results_second_subject():
 # ── parse_exam_results — in-progress subject ─────────────────────────────────
 
 def test_in_progress_subject():
-    _, subjects = parse_exam_results(IN_PROGRESS_SUBJECT_HTML)
+    _, subjects, _ = parse_exam_results(IN_PROGRESS_SUBJECT_HTML)
     assert len(subjects) == 1
     subj = subjects[0]
 
@@ -375,7 +378,7 @@ def test_in_progress_subject():
 
 
 def test_in_progress_subject_blank_scores():
-    _, subjects = parse_exam_results(IN_PROGRESS_SUBJECT_HTML)
+    _, subjects, _ = parse_exam_results(IN_PROGRESS_SUBJECT_HTML)
     subj = subjects[0]
 
     assert subj.continuous_assessment.scored is None
@@ -387,13 +390,65 @@ def test_in_progress_subject_blank_scores():
 # ── parse_exam_results — no results published ────────────────────────────────
 
 def test_no_results_published_status():
-    status, subjects = parse_exam_results(NO_RESULTS_HTML)
+    status, subjects, report_url = parse_exam_results(NO_RESULTS_HTML)
     assert status == "NO_RESULTS_PUBLISHED"
+    assert report_url is None
 
 
 def test_no_results_published_empty_subjects():
-    _, subjects = parse_exam_results(NO_RESULTS_HTML)
+    _, subjects, report_url = parse_exam_results(NO_RESULTS_HTML)
     assert subjects == []
+    assert report_url is None
+
+
+# ── parse_progress_report_url ─────────────────────────────────────────────────
+
+PROGRESS_REPORT_LINK_HTML = """
+<html><body>
+<div>
+  <ol><li>Breadcrumb 1</li></ol>
+  <ol>
+    <a id="downloadReportDiv"
+       onclick="showDownloadPasswordMessage()"
+       href="https://izone.sunway.edu.my/result/download_progress_report/01ef88256a5e409016de04afc879e06a0f134f81/202504"
+       class="no-print btn btn-default">
+      <span class="glyphicon glyphicon-download-alt"></span> Progress Report
+    </a>
+  </ol>
+</div>
+</body></html>
+"""
+
+PROGRESS_REPORT_RELATIVE_HTML = """
+<html><body>
+<div>
+  <a id="downloadReportDiv"
+     href="/result/download_progress_report/01ef88256a5e409016de04afc879e06a0f134f81/202504">
+    Progress Report
+  </a>
+</div>
+</body></html>
+"""
+
+
+def test_parse_progress_report_url_found():
+    url = parse_progress_report_url(PROGRESS_REPORT_LINK_HTML)
+    assert url == "https://izone.sunway.edu.my/result/download_progress_report/01ef88256a5e409016de04afc879e06a0f134f81/202504"
+
+
+def test_parse_progress_report_url_relative_converted():
+    url = parse_progress_report_url(PROGRESS_REPORT_RELATIVE_HTML)
+    assert url == "https://izone.sunway.edu.my/result/download_progress_report/01ef88256a5e409016de04afc879e06a0f134f81/202504"
+
+
+def test_parse_progress_report_url_missing_on_no_results():
+    url = parse_progress_report_url(NO_RESULTS_HTML)
+    assert url is None
+
+
+def test_parse_progress_report_url_missing_selector():
+    url = parse_progress_report_url(MISSING_SELECTOR_HTML)
+    assert url is None
 
 
 # ── parse_exam_results — schema drift ────────────────────────────────────────
@@ -425,14 +480,17 @@ def test_semester_result_model():
         semester=info,
         status="NO_RESULTS_PUBLISHED",
         subjects=[],
+        progress_report_url="https://izone.sunway.edu.my/result/download_progress_report/abc/202504",
     )
 
     assert result.status == "NO_RESULTS_PUBLISHED"
     assert result.subjects == []
     assert result.semester.semester_number == 4
+    assert result.progress_report_url == "https://izone.sunway.edu.my/result/download_progress_report/abc/202504"
 
 
 def test_exam_results_response_model():
     """ExamResultsResponse holds a list of SemesterResults."""
     response = ExamResultsResponse(semesters=[])
     assert response.semesters == []
+

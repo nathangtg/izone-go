@@ -134,6 +134,11 @@ async def fetch_exam_results(client: httpx.AsyncClient) -> ExamResultsResponse:
     return await ExamResultsEndpoint(client).fetch_all_results()
 
 
+async def fetch_progress_report(client: httpx.AsyncClient, url: str) -> bytes:
+    return await ExamResultsEndpoint(client).download_progress_report(url)
+
+
+
 async def fetch_attendance(client: httpx.AsyncClient) -> AttendanceResponse:
     return await AttendanceEndpoint(client).fetch()
 

@@ -1,5 +1,5 @@
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from app.models.requests import LoginRequest, CheckinRequest
@@ -10,6 +10,7 @@ from app.api.service import (
     fetch_timetable,
     fetch_exam_timetable,
     fetch_exam_results,
+    fetch_progress_report,
     fetch_attendance,
     fetch_checkin_history,
     fetch_checkin_now,
@@ -17,6 +18,7 @@ from app.api.service import (
     fetch_finance,
     InvalidCredentialsError,
 )
+
 from scraper.parser.profile import ProfileResponse
 from scraper.parser.timetable import TimetableResponse
 from scraper.parser.exam_timetable import ExamTimetableResponse
@@ -144,6 +146,27 @@ async def get_exam_results(client: httpx.AsyncClient = Depends(get_session)):
         return await fetch_exam_results(client)
     except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
         raise _scraper_error(e)
+
+
+@router.get("/exam-results/download", tags=["scraper"])
+async def download_progress_report(
+    url: str,
+    client: httpx.AsyncClient = Depends(get_session),
+):
+    """
+    Download the progress report PDF file for a given progress_report_url.
+    Returns binary PDF bytes.
+    """
+    try:
+        pdf_bytes = await fetch_progress_report(client, url)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": 'attachment; filename="progress_report.pdf"'},
+        )
+    except (ValueError, SessionExpiredException, httpx.HTTPStatusError) as e:
+        raise _scraper_error(e)
+
 
 
 @router.get("/attendance", response_model=AttendanceResponse, tags=["scraper"])

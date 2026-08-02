@@ -40,9 +40,11 @@ class SemesterInfo(BaseModel):
 
 class SemesterResult(BaseModel):
     """Results for a single semester."""
-    semester: SemesterInfo
-    status:   str                    # "RESULTS_AVAILABLE" or "NO_RESULTS_PUBLISHED"
-    subjects: list[SubjectResult]
+    semester:            SemesterInfo
+    status:              str                    # "RESULTS_AVAILABLE" or "NO_RESULTS_PUBLISHED"
+    subjects:            list[SubjectResult]
+    progress_report_url: str | None = None
+
 
 
 class ExamResultsResponse(BaseModel):
@@ -202,20 +204,54 @@ def find_default_semester_key(html: str) -> str | None:
     return None
 
 
-def parse_exam_results(html: str) -> tuple[str, list[SubjectResult]]:
+def parse_progress_report_url(html: str) -> str | None:
     """
-    Parse the results table from a semester results page.
+    Extract the Progress Report download link from a semester results page.
+
+    XPath:    /html/body/div/div[7]/div/ol[2]/a
+    Selector: a#downloadReportDiv
+
+    Returns:
+        Absolute URL string if the download link element exists and has an href.
+        Returns None if absent (e.g. on NO_RESULTS_PUBLISHED semesters).
+    """
+    soup = BeautifulSoup(html, "lxml")
+
+    a_tag = soup.find("a", id="downloadReportDiv")
+    if not a_tag:
+        a_tag = soup.select_one("ol:nth-of-type(2) a")
+    if not a_tag:
+        a_tag = soup.find("a", href=lambda h: h and "download_progress_report" in h)
+
+    if not a_tag:
+        return None
+
+    href = a_tag.get("href", "").strip()
+    if not href:
+        return None
+
+    if href.startswith("/"):
+        return f"https://izone.sunway.edu.my{href}"
+
+    return href
+
+
+def parse_exam_results(html: str) -> tuple[str, list[SubjectResult], str | None]:
+    """
+    Parse the results table and optional progress report download URL from a semester results page.
 
     Selector: table inside the results container
     XPath:    /html/body/div/div[8]/div[5]/div/div[2]/table
 
     Returns:
-        A tuple of (status, subjects) where status is either
-        "RESULTS_AVAILABLE" or "NO_RESULTS_PUBLISHED".
+        A tuple of (status, subjects, progress_report_url) where status is either
+        "RESULTS_AVAILABLE" or "NO_RESULTS_PUBLISHED", and progress_report_url is
+        the download URL string or None.
 
     Raises ValueError if the table container is missing (schema drift).
     """
     soup = BeautifulSoup(html, "lxml")
+    progress_report_url = parse_progress_report_url(html)
 
     # Find the results table — look for tables with exam result structure
     # The table is inside a div container at the specified XPath
@@ -240,7 +276,7 @@ def parse_exam_results(html: str) -> tuple[str, list[SubjectResult]]:
             td_classes = first_td.get("class", [])
             colspan = first_td.get("colspan")
             if "alert" in td_classes and "alert-danger" in td_classes and colspan == "7":
-                return ("NO_RESULTS_PUBLISHED", [])
+                return ("NO_RESULTS_PUBLISHED", [], None)
 
         # Check if this table has the expected column structure (7 columns)
         if len(first_row.find_all("td", recursive=False)) >= 6:
@@ -267,7 +303,7 @@ def parse_exam_results(html: str) -> tuple[str, list[SubjectResult]]:
             td_classes = td.get("class", [])
             colspan = td.get("colspan")
             if "alert" in td_classes and "alert-danger" in td_classes and colspan == "7":
-                return ("NO_RESULTS_PUBLISHED", [])
+                return ("NO_RESULTS_PUBLISHED", [], None)
 
     subjects: list[SubjectResult] = []
 
@@ -313,4 +349,5 @@ def parse_exam_results(html: str) -> tuple[str, list[SubjectResult]]:
             in_progress=in_progress,
         ))
 
-    return ("RESULTS_AVAILABLE", subjects)
+    return ("RESULTS_AVAILABLE", subjects, progress_report_url)
+
