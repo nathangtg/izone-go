@@ -253,61 +253,58 @@ def parse_exam_results(html: str) -> tuple[str, list[SubjectResult], str | None]
     soup = BeautifulSoup(html, "lxml")
     progress_report_url = parse_progress_report_url(html)
 
-    # Find the results table — look for tables with exam result structure
-    # The table is inside a div container at the specified XPath
-    tables = soup.find_all("table")
+    # 1. Check for explicit no-results alert in the page HTML
+    alert_el = soup.find(class_=lambda c: c and "alert" in c)
+    if alert_el:
+        alert_text = alert_el.get_text(strip=True).lower()
+        classes = alert_el.get("class", [])
+        if "alert-danger" in classes or "no result" in alert_text or "not published" in alert_text or not alert_text:
+            return ("NO_RESULTS_PUBLISHED", [], progress_report_url)
 
-    # Find the correct results table by looking for one with subject data rows
-    # or the no-results alert pattern
+    # 2. Search for the main exam results table
+    # Look for a <table> that contains data rows with >= 6 <td> columns
     result_table = None
-    for table in tables:
-        tbody = table.find("tbody")
-        if not tbody:
+    data_rows: list[Tag] = []
+
+    for table in soup.find_all("table"):
+        # Skip nested table_examResult (sub-table for marks breakdown)
+        table_classes = table.get("class", [])
+        if "table_examResult" in table_classes:
             continue
 
-        rows = tbody.find_all("tr")
-        if not rows:
-            continue
+        # Check for no-results alert inside table cells
+        for td in table.find_all("td"):
+            td_classes = td.get("class", [])
+            if "alert" in td_classes or "alert-danger" in td_classes:
+                return ("NO_RESULTS_PUBLISHED", [], progress_report_url)
 
-        # Check for no-results pattern
-        first_row = rows[0]
-        first_td = first_row.find("td")
-        if first_td:
-            td_classes = first_td.get("class", [])
-            colspan = first_td.get("colspan")
-            if "alert" in td_classes and "alert-danger" in td_classes and colspan == "7":
-                return ("NO_RESULTS_PUBLISHED", [], None)
+        # Collect rows with at least 6 <td> columns
+        rows = table.find_all("tr")
+        candidate_rows = []
+        for r in rows:
+            tds = r.find_all("td", recursive=False)
+            if len(tds) >= 6:
+                candidate_rows.append(r)
 
-        # Check if this table has the expected column structure (7 columns)
-        if len(first_row.find_all("td", recursive=False)) >= 6:
+        if candidate_rows:
             result_table = table
+            data_rows = candidate_rows
             break
 
-    if result_table is None:
+    # If no data table was found, check if this is a no-results page or schema error
+    if result_table is None or not data_rows:
+        # Check text content for no results indicators
+        text_lower = soup.get_text().lower()
+        if "no result" in text_lower or "not published" in text_lower or "no record" in text_lower:
+            return ("NO_RESULTS_PUBLISHED", [], progress_report_url)
+
         raise ValueError(
             "Results table container not found — page structure may have changed"
         )
-
-    tbody = result_table.find("tbody")
-    if not tbody:
-        raise ValueError(
-            "Results table container not found — page structure may have changed"
-        )
-
-    rows = tbody.find_all("tr")
-
-    # Double-check for no-results pattern (single row with alert)
-    if len(rows) == 1:
-        td = rows[0].find("td")
-        if td:
-            td_classes = td.get("class", [])
-            colspan = td.get("colspan")
-            if "alert" in td_classes and "alert-danger" in td_classes and colspan == "7":
-                return ("NO_RESULTS_PUBLISHED", [], None)
 
     subjects: list[SubjectResult] = []
 
-    for row in rows:
+    for row in data_rows:
         cols = row.find_all("td", recursive=False)
         if len(cols) < 6:
             continue  # skip header/malformed rows
@@ -350,4 +347,5 @@ def parse_exam_results(html: str) -> tuple[str, list[SubjectResult], str | None]
         ))
 
     return ("RESULTS_AVAILABLE", subjects, progress_report_url)
+
 
