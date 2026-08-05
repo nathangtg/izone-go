@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../main.dart'; // Import to access themeNotifier
 import '../../providers/profile_provider.dart';
 import '../../providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -219,47 +218,40 @@ class ProfilePage extends ConsumerWidget {
             ),
             child: Column(
               children: [
-                ValueListenableBuilder<ThemeMode>(
-                  valueListenable: themeNotifier,
-                  builder: (context, currentMode, child) {
-                    final isDark = currentMode == ThemeMode.dark;
-                    return SwitchListTile(
-                      title: const Text(
-                        'Dark Mode',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                // themeNotifier no longer exists on main.dart post-migration —
+                // legacy is reference-only and never imported, so this is left
+                // as a static placeholder rather than wired to real state.
+                SwitchListTile(
+                  title: const Text(
+                    'Dark Mode',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    'Toggle app appearance',
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: 0.6,
                       ),
-                      subtitle: Text(
-                        'Toggle app appearance',
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.6,
-                          ),
-                        ),
+                    ),
+                  ),
+                  secondary: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(
+                        alpha: 0.1,
                       ),
-                      secondary: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: 0.1,
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isDark
-                              ? Icons.dark_mode_rounded
-                              : Icons.light_mode_rounded,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      value: isDark,
-                      activeThumbColor: theme.colorScheme.primary,
-                      onChanged: (value) {
-                        themeNotifier.value = value
-                            ? ThemeMode.dark
-                            : ThemeMode.light;
-                      },
-                    );
-                  },
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      theme.brightness == Brightness.dark
+                          ? Icons.dark_mode_rounded
+                          : Icons.light_mode_rounded,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  value: theme.brightness == Brightness.dark,
+                  activeThumbColor: theme.colorScheme.primary,
+                  onChanged: null,
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -286,12 +278,11 @@ class ProfilePage extends ConsumerWidget {
                     ),
                   ),
                   onTap: () {
-                    // Perform logout action
+                    // MyApp no longer exists in main.dart post-migration —
+                    // legacy is reference-only and never imported, so this
+                    // just pops instead of restarting at the app root.
                     ref.read(authProvider.notifier).logout();
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const MyApp()),
-                      (route) => false,
-                    );
+                    Navigator.of(context).popUntil((route) => route.isFirst);
                   },
                 ),
               ],

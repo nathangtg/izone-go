@@ -74,3 +74,8 @@ docker-compose.override.yml
 *.temp
 coverage/
 .cache/
+
+# Personal notes
+MIGRATION_PROGRESS.md
+CONVENTIONS.md
+docs/mobile-api-guide.md
