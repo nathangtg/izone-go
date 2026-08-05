@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mobile_interface/providers/checkin_provider.dart';
-import 'package:mobile_interface/providers/profile_provider.dart';
+// import 'package:mobile_interface/providers/checkin_provider.dart';
+// import 'package:mobile_interface/providers/profile_provider.dart';
 import '../core/network/api_client.dart';
 import '../models/auth_model.dart';
 import '../services/auth_service.dart';
@@ -58,8 +58,8 @@ class AuthNotifier extends Notifier<AuthState> {
   void logout() {
     ApiClient.clearToken();
     state = const AuthState();
-    ref.invalidate(profileProvider);
-    ref.invalidate(checkinProvider);
+    // ref.invalidate(profileProvider);
+    // ref.invalidate(checkinProvider);
   }
 }
 
