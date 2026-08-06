@@ -47,16 +47,15 @@ iZone delivers:
 
 | Feature | Status | Description |
 |---------|--------|-------------|
-| **Dashboard** | 🔜 Planned | Quick overview of your student info |
-| **Timetable** | 🔜 Planned | View and sync your class schedule |
-| **Profile** | 🔜 Planned | Access your student profile data |
-| **Secure Auth** | 🔜 Planned | Session-based authentication with iZone |
-| **Redis Caching** | 🔜 Planned | Lightning-fast data retrieval |
-| **Mobile App** | 🔜 Planned | Flutter-based cross-platform app |
-| **Calendar Sync** | 🔜 Planned | Export timetable to device calendar |
-| **AI Reminders** | 🔜 Planned | Smart assignment & deadline reminders |
-| **Attendance** | 🔜 Planned | Track and monitor class attendance |
-| **Productivity** | 🔜 Planned | Study tools & productivity booster |
+| **Dashboard** | Implemented | Quick overview of your student info |
+| **Timetable** | Implemented | View and sync your class schedule |
+| **Profile** | Implemented | Access your student profile data |
+| **Secure Auth** | Implemented | Session-based authentication with iZone |
+| **Redis Caching** | Implemented | Lightning-fast data retrieval |
+| **Mobile App** | Implemented | Flutter-based cross-platform app |
+| **Calendar Sync** | Implemented | Export timetable to device calendar |
+| **Attendance** | Implemented | Track and monitor class attendance |
+| **Productivity** | Implemented | Study tools & productivity booster |
 
 ---
 
