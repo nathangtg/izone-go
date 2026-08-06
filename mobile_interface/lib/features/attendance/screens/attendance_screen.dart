@@ -6,7 +6,9 @@ import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
 
 class AttendanceScreen extends StatefulWidget {
-  const AttendanceScreen({super.key});
+  final bool initialShowAbsences;
+
+  const AttendanceScreen({super.key, this.initialShowAbsences = false});
 
   @override
   State<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -18,7 +20,22 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(
+      length: 2,
+      initialIndex: widget.initialShowAbsences ? 1 : 0,
+      vsync: this,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant AttendanceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The shell branch keeps this screen's State alive across navigations,
+    // so re-visiting `/attendance?tab=absences` doesn't re-run initState() —
+    // react to the param changing instead.
+    if (widget.initialShowAbsences != oldWidget.initialShowAbsences) {
+      _tabController.animateTo(widget.initialShowAbsences ? 1 : 0);
+    }
   }
 
   @override
@@ -33,62 +50,73 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: const AppTopBar(title: 'ATTENDANCE'),
+      appBar: const AppTopBar(),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            const SizedBox(height: 16),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: theme.cardTheme.color,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.05)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompactHeight = constraints.maxHeight < 500;
+
+            return Column(
+              children: [
+                SizedBox(height: isCompactHeight ? 8 : 16),
+                if (!isCompactHeight)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 24),
+                    child: PageTitle('Attendance'),
                   ),
-                ],
-              ),
-              child: TabBar(
-                controller: _tabController,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: theme.colorScheme.primary,
-                  boxShadow: [
-                    BoxShadow(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: theme.cardTheme.color,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.05)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.02),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    indicator: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: theme.colorScheme.primary,
+                      boxShadow: [
+                        BoxShadow(
+                          color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                  ],
+                    labelColor: Colors.white,
+                    unselectedLabelColor: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    dividerColor: Colors.transparent,
+                    padding: const EdgeInsets.all(4),
+                    labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    tabs: const [
+                      Tab(text: 'Check-In History'),
+                      Tab(text: 'Absences'),
+                    ],
+                  ),
                 ),
-                labelColor: Colors.white,
-                unselectedLabelColor: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                dividerColor: Colors.transparent,
-                padding: const EdgeInsets.all(4),
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                tabs: const [
-                  Tab(text: 'Check-In History'),
-                  Tab(text: 'Absences'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: const [
-                  _CheckinHistoryTab(),
-                  _AbsenceListTab(),
-                ],
-              ),
-            ),
-          ],
+                SizedBox(height: isCompactHeight ? 4 : 8),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: const [
+                      _CheckinHistoryTab(),
+                      _AbsenceListTab(),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

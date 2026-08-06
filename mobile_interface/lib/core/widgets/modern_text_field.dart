@@ -44,7 +44,7 @@ class ModernTextField extends StatelessWidget {
             fontSize: 12,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.5,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            color: Color(0xFF152A6B).withValues(alpha: 0.85),
           ),
         ),
         const SizedBox(height: 8),

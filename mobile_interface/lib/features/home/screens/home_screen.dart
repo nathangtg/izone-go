@@ -42,31 +42,37 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: 32),
                 const _ShortcutRow(),
                 const SizedBox(height: 32),
-                Text(
-                  'Upcoming Classes',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                  ),
+                _SectionHeader(
+                  theme: theme,
+                  title: 'Upcoming Classes',
+                  onSeeAll: () => context.push(AppRoutes.timetable),
                 ),
                 const SizedBox(height: 16),
                 const _UpcomingClassesSection(),
                 const SizedBox(height: 32),
-                Text(
-                  'Upcoming Exam',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                  ),
+                _SectionHeader(
+                  theme: theme,
+                  title: 'Upcoming Exam',
+                  onSeeAll: () => context.push('${AppRoutes.timetable}?tab=exams'),
                 ),
                 const SizedBox(height: 16),
                 const _UpcomingExamSection(),
                 const SizedBox(height: 32),
                 Row(
                   children: [
-                    Expanded(child: _AbsenceSummaryCard(theme: theme)),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => context.push('${AppRoutes.attendance}?tab=absences'),
+                        child: _AbsenceSummaryCard(theme: theme),
+                      ),
+                    ),
                     const SizedBox(width: 16),
-                    Expanded(child: _OutstandingPaymentCard(theme: theme)),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => context.push(AppRoutes.finance),
+                        child: _OutstandingPaymentCard(theme: theme),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -74,6 +80,46 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final ThemeData theme;
+  final String title;
+  final VoidCallback onSeeAll;
+
+  const _SectionHeader({required this.theme, required this.title, required this.onSeeAll});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.5,
+          ),
+        ),
+        GestureDetector(
+          onTap: onSeeAll,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'See all',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: theme.colorScheme.primary, size: 18),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -87,73 +133,85 @@ class _GreetingHeader extends ConsumerWidget {
     final greeting = ref.watch(greetingProvider);
     final profileAsync = ref.watch(profileProvider);
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              profileAsync.when(
-                loading: () => Text(
-                  '$greeting…',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onSurface,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/sunway_uni_logo.png',
+              height: 64,
+              errorBuilder: (context, error, stackTrace) => Text(
+                'SUNWAY',
+                style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () => context.push(AppRoutes.profile),
+                  child: CircleAvatar(
+                    radius: 24,
+                    backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
+                    child: Icon(Icons.person, color: theme.colorScheme.primary),
                   ),
                 ),
-                error: (_, _) => Text(
-                  greeting,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                data: (profile) {
-                  final firstName = profile.name.trim().split(RegExp(r'\s+')).firstOrNull ?? profile.name;
-                  return Text(
-                    '$greeting, $firstName',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurface,
+                const SizedBox(width: 10),
+                Tooltip(
+                  message: 'Log out',
+                  child: GestureDetector(
+                    onTap: () => confirmAndLogout(context, ref),
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: theme.colorScheme.error.withValues(alpha: 0.1),
+                      child: Icon(Icons.logout_rounded, color: theme.colorScheme.error, size: 20),
                     ),
-                  );
-                },
-              ),
-              const SizedBox(height: 4),
-              profileAsync.maybeWhen(
-                data: (profile) => Text(
-                  profile.programme,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
                 ),
-                orElse: () => const SizedBox.shrink(),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Tooltip(
-          message: 'Log out',
-          child: GestureDetector(
-            onTap: () => confirmAndLogout(context, ref),
-            child: CircleAvatar(
-              radius: 20,
-              backgroundColor: theme.colorScheme.error.withValues(alpha: 0.1),
-              child: Icon(Icons.logout_rounded, color: theme.colorScheme.error, size: 20),
+        const SizedBox(height: 24),
+        profileAsync.when(
+          loading: () => Text(
+            '$greeting…',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          error: (_, _) => Text(
+            greeting,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          data: (profile) => Text(
+            '$greeting, ${profile.name}',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
             ),
           ),
         ),
-        const SizedBox(width: 10),
-        GestureDetector(
-          onTap: () => context.go(AppRoutes.profile),
-          child: CircleAvatar(
-            radius: 24,
-            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.1),
-            child: Icon(Icons.person, color: theme.colorScheme.primary),
+        const SizedBox(height: 4),
+        profileAsync.maybeWhen(
+          data: (profile) => Text(
+            profile.programme,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
           ),
+          orElse: () => const SizedBox.shrink(),
         ),
       ],
     );
@@ -174,7 +232,7 @@ class _ShortcutRow extends StatelessWidget {
             theme: theme,
             icon: Icons.calendar_today_rounded,
             label: 'Timetable',
-            onTap: () => context.go(AppRoutes.timetable),
+            onTap: () => context.push(AppRoutes.timetable),
           ),
         ),
         const SizedBox(width: 16),
@@ -183,7 +241,7 @@ class _ShortcutRow extends StatelessWidget {
             theme: theme,
             icon: Icons.password_rounded,
             label: 'Check-In',
-            onTap: () => context.go(AppRoutes.checkin),
+            onTap: () => context.push(AppRoutes.checkin),
           ),
         ),
       ],

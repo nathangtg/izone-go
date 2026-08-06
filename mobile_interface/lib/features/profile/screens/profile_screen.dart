@@ -16,7 +16,7 @@ class ProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: const AppTopBar(title: 'PROFILE', showProfileButton: false),
+      appBar: const AppTopBar(showProfileButton: false),
       body: SafeArea(
         child: profileAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -32,6 +32,8 @@ class ProfileScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const PageTitle('Profile'),
+                  const SizedBox(height: 8),
                   _HeroCard(theme: theme, profile: profile),
                   const SizedBox(height: 32),
                   Text(
