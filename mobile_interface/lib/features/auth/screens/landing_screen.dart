@@ -100,7 +100,7 @@ class LandingScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'Manage your timetable, check attendance, and navigate campus life effortlessly with the all-new iZone Go experience.',
+                    'Manage your timetable, check attendance, and navigate campus life effortlessly with the all-new IzoneGo experience.',
                     style: TextStyle(
                       fontFamily: 'Helvetica',
                       fontSize: 18,

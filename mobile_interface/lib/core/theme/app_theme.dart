@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color primary = Color(0xFF4F46E5);
-  static const Color secondary = Color(0xFF7C3AED);
+  static const Color primary = Color(0xFF152A6B);
+  static const Color secondary = Color(0xFF2E5AAC);
   static const Color accent = Color(0xFF06B6D4);
+
+  /// Lighter navy for dark mode — `primary` is too dark to read there.
+  static const Color primaryDark = Color(0xFF5B7FD1);
 
   static const Color success = Color(0xFF10B981);
   static const Color warning = Color(0xFFF59E0B);
@@ -61,7 +64,7 @@ class AppTheme {
     return ThemeData(
       brightness: Brightness.dark,
       colorScheme: const ColorScheme.dark(
-        primary: primary,
+        primary: primaryDark,
         secondary: secondary,
         surface: darkBackground,
         error: danger,
