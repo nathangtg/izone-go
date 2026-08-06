@@ -1,15 +1,25 @@
 import 'package:flutter/material.dart';
 
-/// Shown only while [authProvider]'s startup session-restore check is in
-/// flight, so the router has somewhere to sit before it knows whether to
-/// redirect to login or the logged-in placeholder.
+import '../theme/app_theme.dart';
+
+/// Shown while the startup session-restore check is in flight.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
+      backgroundColor: AppTheme.lightBackground,
+      body: Center(
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: AppTheme.primary,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -40,7 +40,9 @@ class FinanceResponse {
   factory FinanceResponse.fromJson(Map<String, dynamic> json) {
     final list = json['fees'] as List? ?? [];
     return FinanceResponse(
-      fees: list.map((e) => FeeEntry.fromJson(e as Map<String, dynamic>)).toList(),
+      fees: list
+          .map((e) => FeeEntry.fromJson(e as Map<String, dynamic>))
+          .toList(),
       totalOutstanding: (json['total_outstanding'] as num?)?.toDouble() ?? 0.0,
       totalExcess: (json['total_excess'] as num?)?.toDouble() ?? 0.0,
     );
