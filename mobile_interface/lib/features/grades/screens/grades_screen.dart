@@ -15,7 +15,7 @@ class GradesScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: const AppTopBar(title: 'GRADES'),
+      appBar: const AppTopBar(),
       body: SafeArea(
         child: gradesAsync.when(
           loading: () => const _LoadingState(),
@@ -80,6 +80,8 @@ class _GradesBody extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(24).copyWith(bottom: 100),
         children: [
+          const PageTitle('Grades'),
+          const SizedBox(height: 4),
           _SemesterDropdown(
             theme: theme,
             semesters: semesters,

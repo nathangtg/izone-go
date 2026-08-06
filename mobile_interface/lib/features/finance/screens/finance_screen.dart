@@ -43,7 +43,7 @@ class FinanceScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: const AppTopBar(title: 'FINANCE'),
+      appBar: const AppTopBar(),
       body: SafeArea(
         child: financeAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -56,6 +56,8 @@ class FinanceScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.all(24).copyWith(bottom: 100),
               children: [
+                const PageTitle('Finance'),
+                const SizedBox(height: 4),
                 _BalanceCard(
                   theme: theme,
                   data: data,

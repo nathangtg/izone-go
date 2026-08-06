@@ -84,7 +84,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.timetable,
-                builder: (context, state) => const TimetableScreen(),
+                builder: (context, state) => TimetableScreen(
+                  initialShowExams: state.uri.queryParameters['tab'] == 'exams',
+                ),
               ),
             ],
           ),
@@ -92,7 +94,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.attendance,
-                builder: (context, state) => const AttendanceScreen(),
+                builder: (context, state) => AttendanceScreen(
+                  initialShowAbsences: state.uri.queryParameters['tab'] == 'absences',
+                ),
               ),
             ],
           ),

@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCalendarsUsageDescription</key>
+	<string>IzoneGo uses your calendar to add this week's classes so you can see them alongside your other events.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>IzoneGo uses your calendar to add this week's classes so you can see them alongside your other events.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

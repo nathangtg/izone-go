@@ -5,11 +5,13 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../router/app_routes.dart';
 
+/// Branding-only top bar — shows the Sunway logo centered, not a page
+/// title. Each screen renders its own title as regular body content via
+/// [PageTitle] instead.
 class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
-  final String title;
   final bool showProfileButton;
 
-  const AppTopBar({super.key, required this.title, this.showProfileButton = true});
+  const AppTopBar({super.key, this.showProfileButton = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,22 +22,30 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
       elevation: 0,
       centerTitle: true,
       titleSpacing: 0,
+      toolbarHeight: preferredSize.height,
       leadingWidth: 68,
       leading: Padding(
         padding: const EdgeInsets.only(left: 16),
         child: _CircleIconButton(
-          icon: Icons.home_rounded,
-          tooltip: 'Home',
-          onTap: () => context.go(AppRoutes.home),
+          icon: Icons.arrow_back_rounded,
+          tooltip: 'Back',
+          // If something was actually pushed (e.g. reached from Home), pop
+          // it; otherwise this is a bottom-nav tab root with nothing to
+          // pop, so fall back to switching to the Home tab.
+          onTap: () => context.canPop() ? context.pop() : context.go(AppRoutes.home),
         ),
       ),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: theme.colorScheme.primary,
-          fontSize: 18,
-          letterSpacing: 2.0,
-          fontWeight: FontWeight.w900,
+      title: Image.asset(
+        'assets/sunway_uni_logo.png',
+        height: 44,
+        errorBuilder: (context, error, stackTrace) => Text(
+          'SUNWAY',
+          style: TextStyle(
+            color: theme.colorScheme.primary,
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.5,
+          ),
         ),
       ),
       actions: [
@@ -43,7 +53,7 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
           _CircleIconButton(
             icon: Icons.person,
             tooltip: 'Profile',
-            onTap: () => context.go(AppRoutes.profile),
+            onTap: () => context.push(AppRoutes.profile),
           )
         else
           const SizedBox(width: 40),
@@ -62,7 +72,41 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(72);
+}
+
+/// The page title each screen shows as its first body element, now that
+/// [AppTopBar] carries only the Sunway logo instead of a per-page title.
+/// No built-in horizontal padding — each screen already manages its own
+/// body padding, so this only adds the bottom gap before page content.
+/// Centered by default, under the centered logo above it in the app bar.
+class PageTitle extends StatelessWidget {
+  final String title;
+  final TextAlign textAlign;
+
+  const PageTitle(this.title, {super.key, this.textAlign = TextAlign.center});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          title,
+          textAlign: textAlign,
+          style: TextStyle(
+            color: theme.colorScheme.primary,
+            fontSize: 20,
+            letterSpacing: 1.5,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Shared by every logout entry point. Doesn't navigate itself — the

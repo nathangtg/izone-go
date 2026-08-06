@@ -11,37 +11,48 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final onHomeTab = navigationShell.currentIndex == 0;
 
-    return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 16),
-        decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
-        ),
-        child: Container(
+    return PopScope(
+      // On a non-Home tab, the system back gesture/button should return to
+      // Home first rather than falling through and closing the app — only
+      // let the pop proceed (closing the app) once already on Home.
+      canPop: onHomeTab,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        navigationShell.goBranch(0);
+      },
+      child: Scaffold(
+        body: navigationShell,
+        bottomNavigationBar: Container(
+          padding: const EdgeInsets.all(16).copyWith(bottom: MediaQuery.of(context).padding.bottom + 16),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
+            color: theme.scaffoldBackgroundColor,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-            child: IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(child: _buildNavItem(context, 1, Icons.calendar_month_rounded, 'Timetable')),
-                  Expanded(child: _buildNavItem(context, 2, Icons.fact_check_rounded, 'Attendance')),
-                  Expanded(child: _buildPrimaryNavItem(context, 3, Icons.password_rounded, 'Check-In')),
-                  Expanded(child: _buildNavItem(context, 4, Icons.assessment_rounded, 'Grades')),
-                  Expanded(child: _buildNavItem(context, 5, Icons.payments_rounded, 'Finance')),
-                ],
+          child: Container(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(32),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.1),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
+              child: IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(child: _buildNavItem(context, 1, Icons.calendar_month_rounded, 'Timetable')),
+                    Expanded(child: _buildNavItem(context, 2, Icons.fact_check_rounded, 'Attendance')),
+                    Expanded(child: _buildPrimaryNavItem(context, 3, Icons.password_rounded, 'Check-In')),
+                    Expanded(child: _buildNavItem(context, 4, Icons.assessment_rounded, 'Grades')),
+                    Expanded(child: _buildNavItem(context, 5, Icons.payments_rounded, 'Finance')),
+                  ],
+                ),
               ),
             ),
           ),

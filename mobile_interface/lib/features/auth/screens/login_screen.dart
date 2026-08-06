@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/widgets/grid_painter.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_text_field.dart';
 import '../providers/auth_provider.dart';
 
@@ -65,17 +65,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     });
 
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final theme = AppTheme.lightTheme;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: Colors.white,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: Colors.white),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -83,31 +82,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      theme.colorScheme.primary.withValues(
-                        alpha: isDark ? 0.4 : 0.15,
-                      ),
-                      theme.scaffoldBackgroundColor,
-                      theme.colorScheme.secondary.withValues(
-                        alpha: isDark ? 0.3 : 0.1,
-                      ),
-                    ],
-                    stops: const [0.0, 0.6, 1.0],
-                  ),
-                ),
+              child: Image.asset(
+                'assets/landingpage.png',
+                fit: BoxFit.cover,
               ),
             ),
-
             Positioned.fill(
-              child: Opacity(
-                opacity: 0.05,
-                child: CustomPaint(
-                  painter: GridPainter(color: theme.colorScheme.onSurface),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.35, 0.6, 1.0],
+                    colors: [
+                      Colors.black.withValues(alpha: 0.15),
+                      Colors.black.withValues(alpha: 0.35),
+                      Colors.black.withValues(alpha: 0.65),
+                      Colors.black.withValues(alpha: 0.8),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -138,18 +131,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         alignment: Alignment.centerLeft,
                         child: Image.asset(
                           'assets/sunway_uni_logo.png',
-                          color: isDark ? Colors.white : null,
                           errorBuilder: (context, error, stackTrace) {
                             return Container(
                               height: 60,
                               width: 200,
                               decoration: BoxDecoration(
-                                color: theme.colorScheme.onSurface.withValues(
+                                color: const Color(0xFF152A6B).withValues(
                                   alpha: 0.1,
                                 ),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: theme.colorScheme.onSurface.withValues(
+                                  color: const Color(0xFF152A6B).withValues(
                                     alpha: 0.2,
                                   ),
                                   style: BorderStyle.solid,
@@ -162,9 +154,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.onSurface.withValues(
-                                    alpha: 0.5,
-                                  ),
+                                  color: Color(0xFF152A6B),
                                 ),
                               ),
                             );
@@ -182,7 +172,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           fontWeight: FontWeight.w900,
                           letterSpacing: -1.0,
                           height: 1.1,
-                          color: theme.colorScheme.onSurface,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 12,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -192,9 +189,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           fontFamily: 'Helvetica',
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.5,
-                          ),
+                          color: Colors.white.withValues(alpha: 0.9),
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
                         ),
                       ),
 
@@ -249,13 +251,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: ElevatedButton(
                           onPressed: isLoading ? null : _handleLogin,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: theme.colorScheme.primary,
+                            backgroundColor: const Color(0xFF152A6B),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(24),
                             ),
                             elevation: isLoading ? 0 : 8,
-                            shadowColor: theme.colorScheme.primary.withValues(
+                            shadowColor: const Color(0xFF152A6B).withValues(
                               alpha: 0.4,
                             ),
                           ),

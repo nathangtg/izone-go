@@ -86,14 +86,15 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: const AppTopBar(title: 'CHECK-IN'),
+      appBar: const AppTopBar(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const SizedBox(height: 40),
+              const PageTitle('Check-In', textAlign: TextAlign.center),
+              const SizedBox(height: 24),
 
               Container(
                 padding: const EdgeInsets.all(32),

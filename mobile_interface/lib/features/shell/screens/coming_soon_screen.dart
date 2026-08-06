@@ -17,13 +17,23 @@ class ComingSoonScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppTopBar(title: label.toUpperCase(), showProfileButton: !isProfilePage),
-      body: Center(
-        child: Text(
-          '$label — coming soon',
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-            fontWeight: FontWeight.w600,
+      appBar: AppTopBar(showProfileButton: !isProfilePage),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(
+            children: [
+              PageTitle(label),
+              const SizedBox(height: 32),
+              Text(
+                '$label — coming soon',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ),
       ),

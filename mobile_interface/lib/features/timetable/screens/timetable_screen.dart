@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/app_top_bar.dart';
 import '../models/timetable_models.dart';
+import '../providers/calendar_sync_provider.dart';
 import '../providers/timetable_provider.dart';
 
 class TimetableScreen extends ConsumerStatefulWidget {
-  const TimetableScreen({super.key});
+  final bool initialShowExams;
+
+  const TimetableScreen({super.key, this.initialShowExams = false});
 
   @override
   ConsumerState<TimetableScreen> createState() => _TimetableScreenState();
@@ -15,7 +18,7 @@ class TimetableScreen extends ConsumerStatefulWidget {
 class _TimetableScreenState extends ConsumerState<TimetableScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  bool _isExams = false;
+  late bool _isExams;
 
   static const _daysOfWeek = [
     'Monday',
@@ -31,6 +34,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen>
   @override
   void initState() {
     super.initState();
+    _isExams = widget.initialShowExams;
     // weekday is 1 (Monday)..7 (Sunday), matching _daysOfWeek's order.
     final todayIndex = DateTime.now().weekday - 1;
     _tabController = TabController(
@@ -38,6 +42,17 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen>
       initialIndex: todayIndex,
       vsync: this,
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant TimetableScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The shell branch keeps this screen's State alive across navigations,
+    // so re-visiting `/timetable?tab=exams` doesn't re-run initState() —
+    // react to the param changing instead.
+    if (widget.initialShowExams != oldWidget.initialShowExams) {
+      setState(() => _isExams = widget.initialShowExams);
+    }
   }
 
   @override
@@ -58,159 +73,227 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen>
     return colors[subject.hashCode.abs() % colors.length];
   }
 
+  Future<void> _addToCalendar() async {
+    final timetableState = ref.read(timetableProvider);
+    final classes = timetableState.value?.classes;
+    if (classes == null) return;
+    await ref.read(calendarSyncProvider.notifier).syncClasses(classes);
+  }
+
+  void _showCalendarSyncFeedback(CalendarSyncResult result) {
+    if (!mounted) return;
+    if (result.status == CalendarSyncStatus.idle || result.status == CalendarSyncStatus.syncing) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+
+    String message;
+    switch (result.status) {
+      case CalendarSyncStatus.success:
+        final parts = <String>[
+          if (result.addedCount > 0) '${result.addedCount} added',
+          if (result.updatedCount > 0) '${result.updatedCount} updated',
+          if (result.skippedCount > 0) '${result.skippedCount} skipped',
+        ];
+        message = 'Calendar updated — ${parts.join(', ')}.';
+      case CalendarSyncStatus.permissionDenied:
+      case CalendarSyncStatus.failure:
+        message = result.message ?? 'Could not add classes to your calendar.';
+      case CalendarSyncStatus.idle:
+      case CalendarSyncStatus.syncing:
+        return;
+    }
+
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+    ref.read(calendarSyncProvider.notifier).reset();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    ref.listen<AsyncValue<CalendarSyncResult>>(calendarSyncProvider, (previous, next) {
+      final result = next.value;
+      if (result != null) _showCalendarSyncFeedback(result);
+    });
+
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: const AppTopBar(title: 'TIMETABLE'),
+      appBar: const AppTopBar(),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            const SizedBox(height: 16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompactHeight = constraints.maxHeight < 500;
 
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 24),
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _isExams = false),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: !_isExams ? theme.cardTheme.color : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: !_isExams
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.05),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : [],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Classes',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: !_isExams
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ),
-                    ),
+            return Column(
+              children: [
+                SizedBox(height: isCompactHeight ? 4 : 16),
+                if (!isCompactHeight)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 24),
+                    child: PageTitle('Timetable'),
                   ),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _isExams = true),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: _isExams ? theme.cardTheme.color : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: _isExams
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.05),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : [],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Examinations',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: _isExams
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
 
-            if (!_isExams) ...[
-              Text(
-                'This Week',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: theme.cardTheme.color,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.05)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: TabBar(
-                  controller: _tabController,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.center,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicator: BoxDecoration(
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(12),
-                    color: theme.colorScheme.primary,
-                    boxShadow: [
-                      BoxShadow(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _isExams = false),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: !_isExams ? theme.cardTheme.color : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                              boxShadow: !_isExams
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.05),
+                                        blurRadius: 4,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ]
+                                  : [],
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              'Classes',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: !_isExams
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _isExams = true),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: _isExams ? theme.cardTheme.color : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                              boxShadow: _isExams
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.05),
+                                        blurRadius: 4,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ]
+                                  : [],
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              'Examinations',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: _isExams
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  labelColor: Colors.white,
-                  unselectedLabelColor: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  dividerColor: Colors.transparent,
-                  padding: const EdgeInsets.all(4),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  tabs: _dayShortLabels
-                      .map((label) => Tab(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                              alignment: Alignment.center,
-                              child: Text(
-                                label,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                              ),
-                            ),
-                          ))
-                      .toList(),
                 ),
-              ),
+                SizedBox(height: isCompactHeight ? 4 : 16),
 
-              Expanded(child: _buildClassesBody(theme)),
-            ] else
-              Expanded(child: _buildExamsBody(theme)),
-          ],
+                if (!_isExams) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        if (!isCompactHeight)
+                          Text(
+                            'This Week',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          )
+                        else
+                          const SizedBox.shrink(),
+                        _AddToCalendarButton(onPressed: _addToCalendar),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: isCompactHeight ? 4 : 12),
+
+                  Container(
+                    margin: EdgeInsets.symmetric(horizontal: 16, vertical: isCompactHeight ? 4 : 8),
+                    decoration: BoxDecoration(
+                      color: theme.cardTheme.color,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.05)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.02),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: TabBar(
+                      controller: _tabController,
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.center,
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      indicator: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        color: theme.colorScheme.primary,
+                        boxShadow: [
+                          BoxShadow(
+                            color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      labelColor: Colors.white,
+                      unselectedLabelColor: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      dividerColor: Colors.transparent,
+                      padding: const EdgeInsets.all(4),
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      tabs: _dayShortLabels
+                          .map((label) => Tab(
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: isCompactHeight ? 0 : 4,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    label,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  ),
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+
+                  Expanded(child: _buildClassesBody(theme)),
+                ] else
+                  Expanded(child: _buildExamsBody(theme)),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -535,6 +618,56 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen>
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AddToCalendarButton extends ConsumerWidget {
+  final VoidCallback onPressed;
+
+  const _AddToCalendarButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final syncState = ref.watch(calendarSyncProvider);
+    final isSyncing = syncState.value?.status == CalendarSyncStatus.syncing;
+
+    return Material(
+      color: theme.colorScheme.primary.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: isSyncing ? null : onPressed,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isSyncing)
+                SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: theme.colorScheme.primary,
+                  ),
+                )
+              else
+                Icon(Icons.event_available_rounded, size: 16, color: theme.colorScheme.primary),
+              const SizedBox(width: 6),
+              Text(
+                'Add to Calendar',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
