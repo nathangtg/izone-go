@@ -13,9 +13,11 @@ import '../models/timetable_models.dart';
 const _calendarIdStorageKey = 'timetable_calendar_id';
 const _eventIdMapStorageKey = 'timetable_calendar_event_ids';
 const _calendarName = 'IzoneGo Timetable';
+const _localAccountType = 'LOCAL';
 
 /// Uniquely identifies one class slot, so repeat syncs update instead of duplicate.
-String _slotKey(ClassEntry cls) => '${cls.code}|${cls.day}|${cls.date}|${cls.time}';
+String _slotKey(ClassEntry cls) =>
+    '${cls.code}|${cls.day}|${cls.date}|${cls.time}';
 
 enum CalendarSyncStatus { idle, syncing, success, permissionDenied, failure }
 
@@ -41,14 +43,15 @@ final deviceCalendarPluginProvider = Provider<DeviceCalendarPlugin>(
 
 final calendarSyncProvider =
     AsyncNotifierProvider<CalendarSyncNotifier, CalendarSyncResult>(
-  CalendarSyncNotifier.new,
-);
+      CalendarSyncNotifier.new,
+    );
 
 class CalendarSyncNotifier extends AsyncNotifier<CalendarSyncResult> {
   static bool _tzInitialized = false;
 
   @override
-  CalendarSyncResult build() => const CalendarSyncResult(status: CalendarSyncStatus.idle);
+  CalendarSyncResult build() =>
+      const CalendarSyncResult(status: CalendarSyncStatus.idle);
 
   FlutterSecureStorage get _storage => ref.read(secureStorageProvider);
   DeviceCalendarPlugin get _plugin => ref.read(deviceCalendarPluginProvider);
@@ -74,16 +77,34 @@ class CalendarSyncNotifier extends AsyncNotifier<CalendarSyncResult> {
     await _storage.write(key: _eventIdMapStorageKey, value: jsonEncode(map));
   }
 
+  /// Google Calendar hides LOCAL-type calendars, so prefer an existing
+  /// writable account-backed calendar over creating a dedicated one.
   Future<String?> _getOrCreateCalendarId() async {
     final storedId = await _storage.read(key: _calendarIdStorageKey);
+    final calendarsResult = await _plugin.retrieveCalendars();
+    final calendars = calendarsResult.data;
+
     if (storedId != null) {
-      final calendarsResult = await _plugin.retrieveCalendars();
-      final calendars = calendarsResult.data;
       if (calendars != null && calendars.any((c) => c.id == storedId)) {
         return storedId;
       }
       // Stored id is stale (calendar deleted on-device) — recreate.
       await _storage.delete(key: _eventIdMapStorageKey);
+    }
+
+    final writable = calendars
+        ?.where(
+          (c) => c.isReadOnly != true && c.accountType != _localAccountType,
+        )
+        .toList();
+    if (writable != null && writable.isNotEmpty) {
+      final chosen = writable.firstWhere(
+        (c) => c.isDefault == true,
+        orElse: () => writable.first,
+      );
+      final id = chosen.id!;
+      await _storage.write(key: _calendarIdStorageKey, value: id);
+      return id;
     }
 
     final createResult = await _plugin.createCalendar(
@@ -97,17 +118,20 @@ class CalendarSyncNotifier extends AsyncNotifier<CalendarSyncResult> {
     return newId;
   }
 
-  /// Syncs this week's classes to a dedicated on-device calendar. No recurrence —
-  /// the API only ever returns the current week.
+  /// Syncs this week's classes into the user's calendar. No recurrence — the
+  /// API only ever returns the current week.
   Future<void> syncClasses(List<ClassEntry> classes) async {
-    state = const AsyncValue.data(CalendarSyncResult(status: CalendarSyncStatus.syncing));
+    state = const AsyncValue.data(
+      CalendarSyncResult(status: CalendarSyncStatus.syncing),
+    );
 
     final permissionResult = await _ensurePermissions();
     if (!permissionResult) {
       state = const AsyncValue.data(
         CalendarSyncResult(
           status: CalendarSyncStatus.permissionDenied,
-          message: 'Calendar access was denied. Enable it in your device settings to add classes to your calendar.',
+          message:
+              'Calendar access was denied. Enable it in your device settings to add classes to your calendar.',
         ),
       );
       return;
@@ -181,7 +205,9 @@ class CalendarSyncNotifier extends AsyncNotifier<CalendarSyncResult> {
 
     state = AsyncValue.data(
       CalendarSyncResult(
-        status: skipped == parsable.length ? CalendarSyncStatus.failure : CalendarSyncStatus.success,
+        status: skipped == parsable.length
+            ? CalendarSyncStatus.failure
+            : CalendarSyncStatus.success,
         addedCount: added,
         updatedCount: updated,
         skippedCount: skipped,
@@ -214,20 +240,39 @@ class CalendarSyncNotifier extends AsyncNotifier<CalendarSyncResult> {
   }
 
   static const _months = {
-    'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,
-    'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12,
+    'Jan': 1,
+    'Feb': 2,
+    'Mar': 3,
+    'Apr': 4,
+    'May': 5,
+    'Jun': 6,
+    'Jul': 7,
+    'Aug': 8,
+    'Sep': 9,
+    'Oct': 10,
+    'Nov': 11,
+    'Dec': 12,
   };
 
   DateTime? _parseDate(String date) {
-    final match = RegExp(r'^(\d{1,2})\s+(\w{3})\s+(\d{4})$').firstMatch(date.trim());
+    final match = RegExp(
+      r'^(\d{1,2})\s+(\w{3})\s+(\d{4})$',
+    ).firstMatch(date.trim());
     if (match == null) return null;
     final month = _months[match.group(2)];
     if (month == null) return null;
-    return DateTime(int.parse(match.group(3)!), month, int.parse(match.group(1)!));
+    return DateTime(
+      int.parse(match.group(3)!),
+      month,
+      int.parse(match.group(1)!),
+    );
   }
 
   DateTime? _parseTimeOfDay(DateTime day, String time) {
-    final match = RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false).firstMatch(time.trim());
+    final match = RegExp(
+      r'^(\d{1,2}):(\d{2})\s*(AM|PM)$',
+      caseSensitive: false,
+    ).firstMatch(time.trim());
     if (match == null) return null;
     var hour = int.parse(match.group(1)!);
     final minute = int.parse(match.group(2)!);
@@ -238,6 +283,8 @@ class CalendarSyncNotifier extends AsyncNotifier<CalendarSyncResult> {
   }
 
   void reset() {
-    state = const AsyncValue.data(CalendarSyncResult(status: CalendarSyncStatus.idle));
+    state = const AsyncValue.data(
+      CalendarSyncResult(status: CalendarSyncStatus.idle),
+    );
   }
 }
